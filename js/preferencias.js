@@ -498,6 +498,7 @@ export async function saveRecurringIncome(event) {
   const existing = state.incomeEditingId
     ? state.data.recurringIncomes.find((item) => item.id === state.incomeEditingId)
     : null;
+  let savedIncome;
   if (existing) {
     existing.label = label;
     existing.origin = String(form.get("origin")).trim();
@@ -507,8 +508,9 @@ export async function saveRecurringIncome(event) {
     existing.changes = upsertIncomeChange(existing.changes || [], month, amount);
     existing.isClt = isClt;
     existing.clt = clt;
+    savedIncome = existing;
   } else {
-    state.data.recurringIncomes.push({
+    savedIncome = {
       id: crypto.randomUUID(),
       label,
       origin: String(form.get("origin")).trim(),
@@ -518,7 +520,13 @@ export async function saveRecurringIncome(event) {
       changes: [{ month, amount }],
       isClt,
       clt
-    });
+    };
+    state.data.recurringIncomes.push(savedIncome);
+  }
+  if (String(savedIncome.label || "").trim().toLocaleLowerCase("pt-BR") === "uber" && state.data.uber) {
+    // O próximo render da operação usa exatamente a mesma renda que acabou
+    // de atualizar o Controle Mensal, sem depender de um vínculo anterior.
+    state.data.uber.linkedIncomeId = savedIncome.id;
   }
   closeIncomeDialog();
   if (state.saveStateFn) await state.saveStateFn(existing ? "Renda recorrente atualizada." : "Renda recorrente cadastrada.");

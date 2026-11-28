@@ -39,10 +39,12 @@ const energyUnit = () => uber().config.vehicleType === "electric" ? "kWh" : "L";
 
 function linkedUberIncome() {
   const incomes = state.data.recurringIncomes || [];
-  const byId = incomes.find((income) => income.id === uber().linkedIncomeId);
-  if (byId) return byId;
+  // O cadastro com o nome exato Uber é a fonte canônica da meta. Ele deve
+  // prevalecer sobre qualquer vínculo antigo que tenha ficado salvo.
+  const exactMatch = incomes.find((income) => String(income.label || "").trim().toLocaleLowerCase("pt-BR") === "uber");
   const candidates = incomes.filter((income) => /uber/i.test(`${income.label || ""} ${income.origin || ""}`));
-  const income = candidates.find((item) => String(item.label || "").trim().toLocaleLowerCase("pt-BR") === "uber") || candidates[0];
+  const byId = incomes.find((income) => income.id === uber().linkedIncomeId);
+  const income = exactMatch || candidates[0] || byId;
   if (income) uber().linkedIncomeId = income.id;
   return income;
 }
