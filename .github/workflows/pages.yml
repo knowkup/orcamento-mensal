@@ -86,6 +86,11 @@ jobs:
         with:
           path: _site
 
+      # A API de artefatos pode levar alguns segundos para indexar o upload.
+      # Sem essa espera, deploy-pages às vezes procura o artefato cedo demais.
+      - name: Aguardar artefato ficar disponível
+        run: sleep 15
+
       - name: Publicar GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
