@@ -82,6 +82,26 @@ export function listenCloudState() {
         )) {
           if (state.pendingCloudRevision) {
             updateSync("Salvando", "Aguardando a versao local mais recente.", "syncing");
+          } else if (cloudRevision < state.lastLocalRevision) {
+            // O dispositivo pode ter sido fechado logo após uma alteração
+            // local. Nesse caso, a cópia local é mais nova e precisa ser
+            // reenviada; ignorá-la deixava o indicador preso em "Conectando".
+            const revision = state.lastLocalRevision;
+            const localSnapshot = structuredClone(state.data);
+            state.pendingCloudRevision = revision;
+            updateSync("Salvando", "Enviando alteracoes locais pendentes.", "syncing");
+            enqueueCloudSave(async () => {
+              state.saving = true;
+              try {
+                await setDoc(ref, withMeta(localSnapshot, revision));
+              } catch (error) {
+                console.error(error);
+                if (state.pendingCloudRevision === revision) state.pendingCloudRevision = 0;
+                updateSync("Pendente", "Salvo localmente; nuvem falhou.", "error");
+              } finally {
+                state.saving = false;
+              }
+            });
           }
           return;
         }
