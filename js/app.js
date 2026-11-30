@@ -4,7 +4,7 @@ import { loadLocalState } from "./storage.js";
 import { setupFirebase, saveState } from "./firebase.js";
 import { bindMoneyInputs, refreshIcons, updateSync } from "./utils.js";
 import { renderProjection } from "./planejamento/planejamento.js";
-import { renderMonthlyControl, confirmReceivedOccurrence, confirmPaidOccurrence, openPlannedDialog, closeMonth, saveAccountBalance, updatePlannedFields, addPlannedPurchase, closePlannedDialog, saveFixedCostAmount, saveFixedCostAddition, navigateControlMonth } from "./controle/controle.js";
+import { renderMonthlyControl, confirmReceivedOccurrence, confirmPaidOccurrence, openPlannedDialog, closeMonth, saveAccountBalance, updatePlannedFields, addPlannedPurchase, closePlannedDialog, saveFixedCostAmount, saveFixedCostAddition, navigateControlMonth, updateReceiveCloseWithoutReceivingState } from "./controle/controle.js";
 import { renderInstallments, addInstallment, openInstallmentDialog, closeInstallmentDialog } from "./parcelamentos/parcelamentos.js";
 import { renderFixedCosts, openFixedCostDialog, closeFixedCostDialog, updateFixedCostFields, addFixedCost } from "./custos-fixos/custos-fixos.js";
 import { renderCar, updateCar, openCarContractDialog, payCarInstallment } from "./carro/carro.js";
@@ -63,9 +63,11 @@ function bindEvents() {
   on(el.receiveForm, "submit", confirmReceivedOccurrence);
   on(el.receiveForm.elements.leavePending, "change", () => {
     if (el.receiveForm.elements.leavePending.checked) el.receiveForm.elements.closeWithoutReceiving.checked = false;
+    updateReceiveCloseWithoutReceivingState();
   });
   on(el.receiveForm.elements.closeWithoutReceiving, "change", () => {
     if (el.receiveForm.elements.closeWithoutReceiving.checked) el.receiveForm.elements.leavePending.checked = false;
+    updateReceiveCloseWithoutReceivingState();
   });
   on(el.closeReceiveButton, "click", () => closeDialog(el.receiveDialog));
   on(el.expensePaymentForm, "submit", confirmPaidOccurrence);

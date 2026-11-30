@@ -839,7 +839,15 @@ export function openReceiveDialog(key, expected) {
   el.receiveForm.elements.receivedDate.value = todayIsoDate();
   el.receiveForm.elements.leavePending.checked = false;
   el.receiveForm.elements.closeWithoutReceiving.checked = false;
+  updateReceiveCloseWithoutReceivingState();
   el.receiveDialog.showModal();
+}
+
+export function updateReceiveCloseWithoutReceivingState() {
+  const amountInput = el.receiveForm.elements.amount;
+  const closeWithoutReceiving = el.receiveForm.elements.closeWithoutReceiving.checked;
+  amountInput.disabled = closeWithoutReceiving;
+  amountInput.required = !closeWithoutReceiving;
 }
 
 export async function confirmReceivedOccurrence(event) {
@@ -847,10 +855,10 @@ export async function confirmReceivedOccurrence(event) {
   const form = new FormData(event.currentTarget);
   const key = String(form.get("key"));
   if (!canChangeOccurrence(key)) return;
-  const amount = parseCurrencyInput(form.get("amount"));
   const expected = Number(form.get("expected") || 0);
   const leavePending = form.get("leavePending") === "on";
   const closeWithoutReceiving = form.get("closeWithoutReceiving") === "on";
+  const amount = closeWithoutReceiving ? 0 : parseCurrencyInput(form.get("amount"));
   if (amount <= 0 && !closeWithoutReceiving) {
     showToast("Informe um valor recebido maior que zero.", "error");
     return;

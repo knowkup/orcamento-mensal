@@ -2303,6 +2303,12 @@ label {
   min-height: auto;
 }
 
+.receive-settlement-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
 input,
 select {
   width: 100%;
@@ -2312,6 +2318,13 @@ select {
   padding: 0 11px;
   background: #ffffff;
   color: var(--ink);
+}
+
+input:disabled {
+  cursor: not-allowed;
+  background: var(--surface-soft);
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 .money-label {
