@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasIncomeReceipt, incomeOutstandingAmount, incomeReceivedAmount } from "../js/domain/income-receipts.js";
+import { hasIncomeReceipt, incomeOutstandingAmount, incomeReceivedAmount, isIncomeClosedWithoutReceiving } from "../js/domain/income-receipts.js";
 
 test("sums partial income receipts and keeps the remaining balance open", () => {
   const data = {
@@ -28,5 +28,15 @@ test("a receipt explicitly marked complete has no balance pending even below the
     receivedOccurrences: ["income-1:2026-08"],
     receivedAmounts: { "income-1:2026-08": 700 }
   };
+  assert.equal(incomeOutstandingAmount(data, "income-1:2026-08", 1000), 0);
+});
+
+test("an income closed without receiving its balance does not count the estimate as received", () => {
+  const data = {
+    receivedOccurrences: ["income-1:2026-08"],
+    unreceivedIncomeOccurrences: ["income-1:2026-08"]
+  };
+  assert.equal(isIncomeClosedWithoutReceiving(data, "income-1:2026-08"), true);
+  assert.equal(incomeReceivedAmount(data, "income-1:2026-08", 1000), 0);
   assert.equal(incomeOutstandingAmount(data, "income-1:2026-08", 1000), 0);
 });

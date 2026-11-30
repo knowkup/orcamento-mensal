@@ -61,6 +61,12 @@ function bindEvents() {
   on(el.carPaymentForm, "submit", payCarInstallment);
   on(el.closeCarPaymentButton, "click", () => closeDialog(el.carPaymentDialog));
   on(el.receiveForm, "submit", confirmReceivedOccurrence);
+  on(el.receiveForm.elements.leavePending, "change", () => {
+    if (el.receiveForm.elements.leavePending.checked) el.receiveForm.elements.closeWithoutReceiving.checked = false;
+  });
+  on(el.receiveForm.elements.closeWithoutReceiving, "change", () => {
+    if (el.receiveForm.elements.closeWithoutReceiving.checked) el.receiveForm.elements.leavePending.checked = false;
+  });
   on(el.closeReceiveButton, "click", () => closeDialog(el.receiveDialog));
   on(el.expensePaymentForm, "submit", confirmPaidOccurrence);
   on(el.closeExpensePaymentButton, "click", () => closeDialog(el.expensePaymentDialog));

@@ -7,7 +7,7 @@ import { markDebtInstallmentPaid } from "../dividas/budget-integration.js";
 import { firstDueDate, rowDueDate, compareRowsByDueDate, rowOutstanding, rowIncomeOutstanding } from "../domain/row-utils.js";
 import { cardGeneralPurchaseAmount, cardGeneralPurchaseStorageKey } from "../domain/card-general-purchases.js";
 import { fixedCostAdditionAmount, fixedCostAdditionStorageKey } from "../domain/fixed-cost-additions.js";
-import { incomeReceiptEntries } from "../domain/income-receipts.js";
+import { incomeReceiptEntries, isIncomeClosedWithoutReceiving } from "../domain/income-receipts.js";
 import { expensePaymentEntries } from "../domain/expense-payments.js";
 import { accountBalanceAtMonthEnd } from "../domain/closed-months.js";
 import { consolidateCardInvoices } from "../domain/card-invoice-aggregation.js";
@@ -65,7 +65,10 @@ export function renderMonthlyControl() {
     .filter((item) => item.value > 0 || rowHasAnyPayment(item.row, month));
   const pendingEntries = entries.filter((item) => rowIncomeOutstanding(item.row, month, item.value) > 0);
   const pendingExits = exits.filter((item) => rowOutstanding(item.row, month, item.value) > 0);
-  const realizedEntries = entries.filter((item) => rowReceivedAmount(item.row, month, item.value) > 0);
+  const realizedEntries = entries.filter((item) => (
+    rowReceivedAmount(item.row, month, item.value) > 0
+    || isIncomeClosedWithoutReceiving(state.data, `${item.row.id}:${month}`)
+  ));
   const realizedExits = exits.filter((item) => rowHasAnyPayment(item.row, month));
   const received = entries.reduce((total, item) => total + rowReceivedAmount(item.row, month, item.value), 0);
   const paid = exits.reduce((total, item) => total + rowPaidAmount(item.row, month, item.value), 0);
@@ -171,6 +174,9 @@ export function renderMonthlyControl() {
   el.monthlyBoard.querySelectorAll("[data-cancel-income]").forEach((button) => {
     button.addEventListener("click", () => cancelReceivedOccurrence(button.dataset.cancelIncome));
   });
+  el.monthlyBoard.querySelectorAll("[data-reopen-income]").forEach((button) => {
+    button.addEventListener("click", () => reopenIncomeOccurrence(button.dataset.reopenIncome, Number(button.dataset.expected)));
+  });
   el.monthlyBoard.querySelectorAll("[data-pay-expense]").forEach((button) => {
     button.addEventListener("click", () => openExpensePaymentDialog(
       button.dataset.payExpense,
@@ -239,6 +245,7 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
     const incomeReceived = kind === "income" ? receivedAmount(key, value) : 0;
     const incomeOutstanding = kind === "income" ? receivedOutstandingAmount(key, value) : 0;
     const hasIncomeReceipt = kind === "income" && hasReceivedAmount(key);
+    const incomeClosedWithoutReceiving = kind === "income" && isIncomeClosedWithoutReceiving(state.data, key);
     const expenseOutstanding = kind === "expense" ? paidOutstandingAmount(key, value) : 0;
     const expenseRemaining = kind === "expense" ? rowOutstanding(row, month, value) : 0;
     const hasExpensePayment = kind === "expense" && hasPaidAmount(key);
@@ -251,14 +258,19 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
         ? (scope === "realized" ? rowPaidAmount(row, month, value) : (done ? paidAmount(key, value) : expenseRemaining))
         : value;
     const attr = kind === "income"
-      ? (scope === "realized" && hasIncomeReceipt ? `data-cancel-income="${key}"` : `data-receive-income="${key}" data-expected="${value}"`)
+      ? (scope === "realized" && incomeClosedWithoutReceiving
+        ? `data-reopen-income="${key}" data-expected="${value}"`
+        : scope === "realized" && hasIncomeReceipt
+          ? `data-cancel-income="${key}"`
+          : `data-receive-income="${key}" data-expected="${value}"`)
       : (scope === "realized" && hasExpensePayment ? `data-cancel-payment="${key}"` : done ? `data-cancel-payment="${key}"` : `data-pay-expense="${key}" data-expected="${value}" data-outstanding="${expenseRemaining}" data-label="${escapeHtml(row.label)}"`);
     const buttonClass = kind === "expense" ? `pay ${done ? "danger-mini" : ""}` : "";
     const buttonLabel = kind === "income"
-      ? (scope === "realized" && hasIncomeReceipt ? "Estornar todos os recebimentos" : partialIncome ? "Receber restante" : "Receber")
+      ? (scope === "realized" && incomeClosedWithoutReceiving ? "Reabrir entrada" : scope === "realized" && hasIncomeReceipt ? "Estornar todos os recebimentos" : partialIncome ? "Receber restante" : "Receber")
       : (scope === "realized" && hasExpensePayment ? "Estornar todos os pagamentos" : done ? "Excluir pagamento" : partialExpense ? "Pagar restante" : "Pagar");
+    const actionIcon = kind === "income" && scope === "realized" && incomeClosedWithoutReceiving ? "undo-2" : "trash-2";
     const actionButton = locked ? "" : scope === "realized"
-      ? `<button class="small-button danger-mini icon-only" type="button" title="${buttonLabel}" ${attr}>${icon("trash-2")}</button>`
+      ? `<button class="small-button danger-mini icon-only" type="button" title="${buttonLabel}" ${attr}>${icon(actionIcon)}</button>`
       : `<button class="small-button ${buttonClass}" type="button" ${attr}>${buttonLabel}</button>`;
     const marker = (() => {
       if (row.creditorId) return creditorLogoHtml(row.creditorId);
@@ -289,9 +301,9 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
         </div>
       </details>` : "";
     const statusLabel = kind === "income"
-      ? (done ? "Recebido" : partialIncome ? "Parcial" : "Pendente")
+      ? (incomeClosedWithoutReceiving ? "Encerrado" : done ? "Recebido" : partialIncome ? "Parcial" : "Pendente")
       : rowOutstanding(row, month, value) <= 0 ? "Pago" : rowHasAnyPayment(row, month) ? "Parcial" : "Pendente";
-    const statusTone = statusLabel === "Pendente" ? "pending" : statusLabel === "Parcial" ? "partial" : "done";
+    const statusTone = statusLabel === "Pendente" ? "pending" : statusLabel === "Parcial" || statusLabel === "Encerrado" ? "partial" : "done";
     const chevron = hasBreakdown || (scope !== "realized" && isManual)
       ? `<button class="monthly-chevron" type="button" title="${hasBreakdown ? "Ver detalhes" : "Opções"}" data-toggle-monthly-details>${icon("chevron-down")}</button>`
       : `<span class="monthly-chevron placeholder"></span>`;
@@ -648,9 +660,11 @@ export async function toggleReceivedOccurrence(key) {
   const received = state.data.receivedOccurrences || [];
   if (received.includes(key)) {
     state.data.receivedOccurrences = received.filter((item) => item !== key);
+    state.data.unreceivedIncomeOccurrences = (state.data.unreceivedIncomeOccurrences || []).filter((item) => item !== key);
     if (state.saveStateFn) await state.saveStateFn("Entrada marcada como prevista.");
   } else {
     state.data.receivedOccurrences = [...received, key];
+    state.data.unreceivedIncomeOccurrences = (state.data.unreceivedIncomeOccurrences || []).filter((item) => item !== key);
     if (state.saveStateFn) await state.saveStateFn("Entrada recebida.");
   }
 }
@@ -658,10 +672,22 @@ export async function toggleReceivedOccurrence(key) {
 export async function cancelReceivedOccurrence(key) {
   if (!canChangeOccurrence(key)) return;
   state.data.receivedOccurrences = (state.data.receivedOccurrences || []).filter((item) => item !== key);
+  state.data.unreceivedIncomeOccurrences = (state.data.unreceivedIncomeOccurrences || []).filter((item) => item !== key);
   if (state.data.receivedAmounts) delete state.data.receivedAmounts[key];
   if (state.data.receivedPayments) delete state.data.receivedPayments[key];
   applyCashMovement(key, 0);
   if (state.saveStateFn) await state.saveStateFn("Recebimentos estornados.");
+}
+
+export async function reopenIncomeOccurrence(key, expected) {
+  if (!canChangeOccurrence(key)) return;
+  const totalReceived = receivedAmount(key, expected);
+  const completed = totalReceived >= Number(expected || 0) - 0.005;
+  state.data.unreceivedIncomeOccurrences = (state.data.unreceivedIncomeOccurrences || []).filter((item) => item !== key);
+  state.data.receivedOccurrences = completed
+    ? [...new Set([...(state.data.receivedOccurrences || []), key])]
+    : (state.data.receivedOccurrences || []).filter((item) => item !== key);
+  if (state.saveStateFn) await state.saveStateFn("Entrada reaberta.");
 }
 
 export async function deleteReceivedTransaction(key, index, expected) {
@@ -679,7 +705,8 @@ export async function deleteReceivedTransaction(key, index, expected) {
     delete state.data.receivedPayments[key];
     delete state.data.receivedAmounts[key];
   }
-  const completed = totalReceived >= Number(expected || 0) - 0.005 && totalReceived > 0;
+  const completed = isIncomeClosedWithoutReceiving(state.data, key)
+    || (totalReceived >= Number(expected || 0) - 0.005 && totalReceived > 0);
   state.data.receivedOccurrences = completed
     ? [...new Set([...(state.data.receivedOccurrences || []), key])]
     : (state.data.receivedOccurrences || []).filter((item) => item !== key);
@@ -811,6 +838,7 @@ export function openReceiveDialog(key, expected) {
   el.receiveForm.elements.amount.value = formatCurrencyInput(receivedOutstandingAmount(key, Number(expected || 0)));
   el.receiveForm.elements.receivedDate.value = todayIsoDate();
   el.receiveForm.elements.leavePending.checked = false;
+  el.receiveForm.elements.closeWithoutReceiving.checked = false;
   el.receiveDialog.showModal();
 }
 
@@ -822,7 +850,8 @@ export async function confirmReceivedOccurrence(event) {
   const amount = parseCurrencyInput(form.get("amount"));
   const expected = Number(form.get("expected") || 0);
   const leavePending = form.get("leavePending") === "on";
-  if (amount <= 0) {
+  const closeWithoutReceiving = form.get("closeWithoutReceiving") === "on";
+  if (amount <= 0 && !closeWithoutReceiving) {
     showToast("Informe um valor recebido maior que zero.", "error");
     return;
   }
@@ -831,17 +860,26 @@ export async function confirmReceivedOccurrence(event) {
   if (!payments.length && hasReceivedAmount(key)) {
     payments.push({ amount: receivedAmount(key, expected), date: "" });
   }
-  payments.push({ amount, date: receivedDate });
+  if (amount > 0) payments.push({ amount, date: receivedDate });
   const totalReceived = payments.reduce((total, payment) => total + Number(payment.amount || 0), 0);
-  state.data.receivedPayments = { ...(state.data.receivedPayments || {}), [key]: payments };
-  state.data.receivedAmounts = { ...(state.data.receivedAmounts || {}), [key]: totalReceived };
-  const completed = !leavePending || totalReceived >= expected - 0.005;
+  if (payments.length) {
+    state.data.receivedPayments = { ...(state.data.receivedPayments || {}), [key]: payments };
+    state.data.receivedAmounts = { ...(state.data.receivedAmounts || {}), [key]: totalReceived };
+  }
+  const completed = closeWithoutReceiving || !leavePending || totalReceived >= expected - 0.005;
   state.data.receivedOccurrences = completed
     ? [...new Set([...(state.data.receivedOccurrences || []), key])]
     : (state.data.receivedOccurrences || []).filter((item) => item !== key);
+  state.data.unreceivedIncomeOccurrences = closeWithoutReceiving
+    ? [...new Set([...(state.data.unreceivedIncomeOccurrences || []), key])]
+    : (state.data.unreceivedIncomeOccurrences || []).filter((item) => item !== key);
   applyCashMovement(key, totalReceived);
   el.receiveDialog.close();
-  if (state.saveStateFn) await state.saveStateFn(completed ? "Entrada marcada como concluída." : "Recebimento parcial registrado.");
+  if (state.saveStateFn) await state.saveStateFn(
+    closeWithoutReceiving
+      ? "Entrada encerrada sem receber o saldo."
+      : completed ? "Entrada marcada como concluída." : "Recebimento parcial registrado."
+  );
 }
 
 export function openMonthlyAmountDialog(key) {

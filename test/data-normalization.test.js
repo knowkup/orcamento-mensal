@@ -154,6 +154,7 @@ test("normalizeData fills missing array fields with empty arrays", () => {
   assert.ok(Array.isArray(result.fixedCosts));
   assert.ok(Array.isArray(result.installments));
   assert.ok(Array.isArray(result.plannedPurchases));
+  assert.ok(Array.isArray(result.unreceivedIncomeOccurrences));
 });
 
 test("normalizeData preserves existing creditors", () => {

@@ -3,6 +3,10 @@ function positiveAmount(value) {
   return Number.isFinite(amount) ? Math.max(0, amount) : 0;
 }
 
+export function isIncomeClosedWithoutReceiving(data, key) {
+  return (data?.unreceivedIncomeOccurrences || []).includes(key);
+}
+
 export function incomeReceiptEntries(data, key) {
   const receipts = data?.receivedPayments?.[key];
   if (Array.isArray(receipts)) {
@@ -22,6 +26,7 @@ export function incomeReceivedAmount(data, key, fallback = 0) {
   if (data?.receivedAmounts && Object.hasOwn(data.receivedAmounts, key)) {
     return positiveAmount(data.receivedAmounts[key]);
   }
+  if (isIncomeClosedWithoutReceiving(data, key)) return 0;
   return (data?.receivedOccurrences || []).includes(key) ? positiveAmount(fallback) : 0;
 }
 
