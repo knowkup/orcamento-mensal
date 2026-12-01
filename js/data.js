@@ -129,9 +129,22 @@ export function normalizedIncomeChanges(income) {
     ? income.changes
     : [{ month: income.startMonth || _nextMonths(1)[0], amount: Number(income.amount || 0) }];
   return changes
-    .map((change) => ({ month: change.month, amount: Number(change.amount || 0) }))
-    .filter((change) => change.month)
-    .sort((a, b) => a.month.localeCompare(b.month));
+    .map((change) => {
+      const month = String(change.month || change.effectiveDate || "").slice(0, 7);
+      const day = String(income.receiveDay || 1).padStart(2, "0");
+      const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(String(change.effectiveDate || ""))
+        ? String(change.effectiveDate)
+        : month ? `${month}-${day}` : "";
+      return { month, effectiveDate, amount: Number(change.amount || 0) };
+    })
+    .filter((change) => change.effectiveDate)
+    .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+}
+
+export function incomeAmountAtDate(income, referenceDate) {
+  return [...normalizedIncomeChanges(income)]
+    .reverse()
+    .find((change) => change.effectiveDate <= referenceDate)?.amount || 0;
 }
 
 export function migrateCashMovements(data) {

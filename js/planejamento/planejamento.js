@@ -487,7 +487,12 @@ export function recurringIncomeValues(income, months) {
   months.forEach((month) => {
     const current = latestFirstChanges.find((change) => change.month <= month);
     const gross = current ? Number(current.amount || 0) : 0;
-    values[month] = income.isClt && gross > 0
+    const vacationSalaryOverride = (state.data.vacations || []).some((vacation) => (
+      vacation.incomeId === income.id
+      && vacation.salaryMonth === month
+      && vacation.salaryIncomeLineId
+    ));
+    values[month] = vacationSalaryOverride ? 0 : income.isClt && gross > 0
       ? Math.max(0, calcNetClt(gross, income.clt?.consignado || 0, income.clt?.alimentacao ?? 1))
       : gross;
   });
@@ -498,10 +503,10 @@ export function latestIncomeChange(income) {
   return normalizedIncomeChanges(income).at(-1) || { month: "", amount: 0 };
 }
 
-export function upsertIncomeChange(changes, month, amount) {
+export function upsertIncomeChange(changes, month, amount, effectiveDate = `${month}-01`) {
   const next = normalizedIncomeChanges({ changes }).filter((change) => change.month !== month);
-  next.push({ month, amount });
-  return next.sort((a, b) => a.month.localeCompare(b.month));
+  next.push({ month, effectiveDate, amount });
+  return next.sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
 }
 
 export function appendDynamicProjectionRows(rows, months, keepPaidValues) {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   getCreditorNameFromList,
   normalizedIncomeChanges,
+  incomeAmountAtDate,
   buildCardsFromInstallments,
   migrateCashMovements,
   normalizeData,
@@ -65,6 +66,18 @@ test("normalizedIncomeChanges coerces amount to number", () => {
   const income = { changes: [{ month: "2026-06", amount: "3500.50" }] };
   const result = normalizedIncomeChanges(income);
   assert.equal(result[0].amount, 3500.5);
+});
+
+test("incomeAmountAtDate ignores a future salary adjustment", () => {
+  const income = {
+    receiveDay: 1,
+    changes: [
+      { month: "2026-05", effectiveDate: "2026-05-01", amount: 20757.67 },
+      { month: "2027-06", effectiveDate: "2027-06-01", amount: 27045.52 }
+    ]
+  };
+  assert.equal(incomeAmountAtDate(income, "2027-02-01"), 20757.67);
+  assert.equal(incomeAmountAtDate(income, "2027-06-01"), 27045.52);
 });
 
 // ── buildCardsFromInstallments ────────────────────────────────────────────────

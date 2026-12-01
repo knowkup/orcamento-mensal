@@ -451,10 +451,10 @@ export function openIncomeDialog(id = null) {
   // Titular
   el.incomeForm.elements.owner.value = income?.owner || "Felipe";
 
-  // Data inicial: reconstruir a partir de month + receiveDay
+  // Data de vigência do último reajuste
   const month = current.month || nextMonths(1)[0];
   const day = String(income?.receiveDay || 5).padStart(2, "0");
-  el.incomeForm.elements.startDate.value = `${month}-${day}`;
+  el.incomeForm.elements.startDate.value = current.effectiveDate || `${month}-${day}`;
 
   // Valor / Salário bruto
   el.incomeForm.elements.amount.value = current.amount ? formatCurrencyInput(current.amount) : "";
@@ -479,7 +479,7 @@ function renderIncomeHistory(income) {
   el.incomeHistory.hidden = !income;
   el.incomeHistoryList.innerHTML = changes.map((change, index) => {
     const isBase = index === changes.length - 1;
-    return `<article class="income-history-entry"><div><strong>${escapeHtml(formatMonth(change.month))} · ${currency.format(change.amount || 0)}</strong><small>${isBase ? "Valor inicial" : "Reajuste de renda"}</small></div><div class="income-history-actions"><button class="small-button" type="button" data-edit-income-change="${escapeHtml(change.month)}">Editar</button>${isBase ? "" : `<button class="small-button danger-mini" type="button" data-delete-income-change="${escapeHtml(change.month)}">Excluir</button>`}</div></article>`;
+    return `<article class="income-history-entry"><div><strong>${escapeHtml(formatIncomeChangeDate(change.effectiveDate))} · ${currency.format(change.amount || 0)}</strong><small>${isBase ? "Valor inicial" : "Reajuste de renda"}</small></div><div class="income-history-actions"><button class="small-button" type="button" data-edit-income-change="${escapeHtml(change.effectiveDate)}">Editar</button>${isBase ? "" : `<button class="small-button danger-mini" type="button" data-delete-income-change="${escapeHtml(change.month)}">Excluir</button>`}</div></article>`;
   }).join("");
   el.incomeHistoryList.querySelectorAll("[data-edit-income-change]").forEach((button) => {
     button.addEventListener("click", () => editIncomeChange(income, button.dataset.editIncomeChange));
@@ -492,15 +492,19 @@ function renderIncomeHistory(income) {
   });
 }
 
-function editIncomeChange(income, month) {
-  const change = normalizedIncomeChanges(income).find((item) => item.month === month);
+function formatIncomeChangeDate(value) {
+  const [year, month, day] = String(value || "").split("-");
+  return year && month && day ? `${day}/${month}/${year}` : String(value || "");
+}
+
+function editIncomeChange(income, effectiveDate) {
+  const change = normalizedIncomeChanges(income).find((item) => item.effectiveDate === effectiveDate);
   if (!change) return;
-  state.incomeEditingChangeMonth = month;
-  const day = String(income.receiveDay || 5).padStart(2, "0");
-  el.incomeForm.elements.startDate.value = `${month}-${day}`;
+  state.incomeEditingChangeMonth = change.month;
+  el.incomeForm.elements.startDate.value = change.effectiveDate;
   el.incomeForm.elements.amount.value = formatCurrencyInput(change.amount);
   _updateIncomeLiquidoStrip();
-  showToast(`Editando reajuste de ${formatMonth(month)}.`);
+  showToast(`Editando reajuste de ${formatIncomeChangeDate(change.effectiveDate)}.`);
 }
 
 export function closeIncomeDialog() {
@@ -543,7 +547,7 @@ export async function saveRecurringIncome(event) {
       logoUrl: String(form.get("logoUrl") || ""),
       owner: String(form.get("owner") || "Felipe"),
       receiveDay,
-      changes: upsertIncomeChange(sourceChanges, month, amount),
+      changes: upsertIncomeChange(sourceChanges, month, amount, startDate),
       isClt,
       clt
     };

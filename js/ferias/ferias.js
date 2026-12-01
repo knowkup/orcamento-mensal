@@ -1,7 +1,7 @@
 import { state, el, currency } from "../state.js";
 import { parseCurrencyInput, formatCurrencyInput, nextMonths, escapeHtml, formatMonth, addMonthsToDate, icon, refreshIcons } from "../utils.js";
 import { calcInss, calcIrrf } from "../taxes.js";
-import { normalizedIncomeChanges } from "../data.js";
+import { normalizedIncomeChanges, incomeAmountAtDate } from "../data.js";
 import { openPlannedDialog } from "../controle/controle.js";
 import { upsertIncomeChange, latestIncomeChange } from "../planejamento/planejamento.js";
 
@@ -463,7 +463,7 @@ function _updateFeriasPreview() {
     return;
   }
 
-  const gross = latestIncomeChange(income)?.amount || 0;
+  const gross = incomeAmountAtDate(income, startDate);
   const consignado = income.clt?.consignado || 0;
   const alimentacao = income.clt?.alimentacao ?? 1;
   const remainDays = 30 - days;
@@ -536,8 +536,8 @@ export async function saveFeriasEntry() {
   // NÃO armazenar como income.changes pois recurringIncomeValues re-aplica calcNetClt (que usa
   // consignado cheio), resultando em valor errado/negativo. Em vez disso:
   // 1. Cria incomeLine separada com o líquido proporcional correto
-  // 2. Exceção 0 no income.changes para suprimir o salário regular naquele mês
-  // 3. Revert no mês seguinte para restaurar salário normal
+  // 2. A recorrência normal é suprimida por esta própria férias no planejamento,
+  //    sem criar alterações artificiais no histórico da renda.
 
   // Cria incomeLine com o líquido proporcional
   const salaryIncomeLineId = crypto.randomUUID();
@@ -550,19 +550,6 @@ export async function saveFeriasEntry() {
     date: `${vacData.salMonth}-05`,
     values: { [vacData.salMonth]: vacData.salaryNet }
   });
-
-  // Pega salário bruto normal ANTES de criar exceção (para o revert)
-  const priorChanges = normalizedIncomeChanges(income);
-  const priorChange = [...priorChanges].reverse().find((c) => c.month < vacData.salMonth);
-  const normalAmount = priorChange?.amount || 0;
-
-  // Exceção 0: suprime o salário recorrente para não duplicar (a incomeLine já mostra o proporcional)
-  income.changes = upsertIncomeChange(income.changes || [], vacData.salMonth, 0);
-  // Revert: restaura salário normal no mês seguinte ao proporcional
-  const revertMonth = addMonthsToDate(`${vacData.salMonth}-01`, 1).slice(0, 7);
-  if (normalAmount > 0 && !income.changes.find((c) => c.month === revertMonth)) {
-    income.changes = upsertIncomeChange(income.changes, revertMonth, normalAmount);
-  }
 
   // Registra na lista de férias
   if (!state.data.vacations) state.data.vacations = [];
@@ -593,14 +580,6 @@ function _removeFeriasLancamentos(vacId) {
   // Remove salário proporcional (incomeLine)
   if (v.salaryIncomeLineId) {
     state.data.incomeLines = (state.data.incomeLines || []).filter((l) => l.id !== v.salaryIncomeLineId);
-  }
-  // Remove exceção 0 do salário recorrente (e o revert do mês seguinte)
-  const income = state.data.recurringIncomes?.find((i) => i.id === v.incomeId);
-  if (income) {
-    const revertMonth = addMonthsToDate(`${v.salaryMonth}-01`, 1).slice(0, 7);
-    income.changes = (income.changes || []).filter(
-      (c) => c.month !== v.salaryMonth && c.month !== revertMonth
-    );
   }
 }
 
@@ -633,14 +612,6 @@ export function applyFeriasAutoCleanup() {
       if (v.salaryIncomeLineId) {
         state.data.incomeLines = (state.data.incomeLines || []).filter((l) => l.id !== v.salaryIncomeLineId);
         v.salaryIncomeLineId = null;
-      }
-      const income = state.data.recurringIncomes?.find((i) => i.id === v.incomeId);
-      if (income) {
-        // Remove tanto a exceção 0 quanto o revert do mês seguinte
-        const revertMonth = addMonthsToDate(`${v.salaryMonth}-01`, 1).slice(0, 7);
-        income.changes = (income.changes || []).filter(
-          (c) => c.month !== v.salaryMonth && c.month !== revertMonth
-        );
       }
     }
     // Remover da lista quando ambos os meses passaram
