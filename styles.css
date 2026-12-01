@@ -2370,6 +2370,22 @@ label {
   flex-shrink: 0;
 }
 
+.income-history-toggle {
+  justify-self: start;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--green-dark);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.income-history-toggle:hover {
+  text-decoration: underline;
+}
+
 .income-history-entry small {
   margin-top: 2px;
   color: var(--muted);

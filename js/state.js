@@ -33,6 +33,7 @@ export const state = {
   fixedCostEditingId: null,
   incomeEditingId: null,
   incomeEditingChangeMonth: null,
+  incomeHistoryExpanded: false,
   incomeExceptionId: null,
   plannedEditingId: null,
   plannedEditingKind: null,

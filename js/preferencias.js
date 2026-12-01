@@ -438,6 +438,7 @@ export function openIncomeDialog(id = null) {
   if (state.hydrateFn) state.hydrateFn();
   state.incomeEditingId = id;
   state.incomeEditingChangeMonth = null;
+  state.incomeHistoryExpanded = false;
   el.incomeForm.reset();
   const income = id ? state.data.recurringIncomes.find((item) => item.id === id) : null;
   const current = income ? latestIncomeChange(income) : { month: nextMonths(1)[0], amount: 0 };
@@ -477,10 +478,12 @@ function renderIncomeHistory(income) {
   if (!el.incomeHistory || !el.incomeHistoryList) return;
   const changes = [...normalizedIncomeChanges(income)].sort((a, b) => b.month.localeCompare(a.month));
   el.incomeHistory.hidden = !income;
-  el.incomeHistoryList.innerHTML = changes.map((change, index) => {
-    const isBase = index === changes.length - 1;
+  const visibleChanges = state.incomeHistoryExpanded ? changes : changes.slice(0, 2);
+  const hiddenCount = Math.max(0, changes.length - visibleChanges.length);
+  el.incomeHistoryList.innerHTML = visibleChanges.map((change) => {
+    const isBase = change.effectiveDate === changes.at(-1)?.effectiveDate;
     return `<article class="income-history-entry"><div><strong>${escapeHtml(formatIncomeChangeDate(change.effectiveDate))} · ${currency.format(change.amount || 0)}</strong><small>${isBase ? "Valor inicial" : "Reajuste de renda"}</small></div><div class="income-history-actions"><button class="small-button" type="button" data-edit-income-change="${escapeHtml(change.effectiveDate)}">Editar</button>${isBase ? "" : `<button class="small-button danger-mini" type="button" data-delete-income-change="${escapeHtml(change.month)}">Excluir</button>`}</div></article>`;
-  }).join("");
+  }).join("") + (changes.length > 2 ? `<button class="income-history-toggle" type="button" data-income-history-toggle>${state.incomeHistoryExpanded ? "Ocultar histórico anterior" : `Ver histórico anterior (${hiddenCount})`}</button>` : "");
   el.incomeHistoryList.querySelectorAll("[data-edit-income-change]").forEach((button) => {
     button.addEventListener("click", () => editIncomeChange(income, button.dataset.editIncomeChange));
   });
@@ -489,6 +492,10 @@ function renderIncomeHistory(income) {
       await deleteIncomeChange(income.id, button.dataset.deleteIncomeChange);
       openIncomeDialog(income.id);
     });
+  });
+  el.incomeHistoryList.querySelector("[data-income-history-toggle]")?.addEventListener("click", () => {
+    state.incomeHistoryExpanded = !state.incomeHistoryExpanded;
+    renderIncomeHistory(income);
   });
 }
 
@@ -510,6 +517,7 @@ function editIncomeChange(income, effectiveDate) {
 export function closeIncomeDialog() {
   state.incomeEditingId = null;
   state.incomeEditingChangeMonth = null;
+  state.incomeHistoryExpanded = false;
   el.incomeForm.reset();
   renderIncomeLogoPreview("");
   el.incomeDialog.close();
