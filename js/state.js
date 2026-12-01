@@ -126,6 +126,8 @@ export const el = {
   incomeDialog: document.querySelector("#incomeDialog"),
   incomeDialogTitle: document.querySelector("#incomeDialogTitle"),
   incomeLogoPreview: document.querySelector("#incomeLogoPreview"),
+  incomeHistory: document.querySelector("#incomeHistory"),
+  incomeHistoryList: document.querySelector("#incomeHistoryList"),
   incomeList: document.querySelector("#incomeList"),
   newIncomeButton: document.querySelector("#newIncomeButton"),
   closeIncomeButton: document.querySelector("#closeIncomeButton"),

@@ -2309,6 +2309,67 @@ label {
   gap: 12px 24px;
 }
 
+.income-history {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.income-history-heading span,
+.income-history-heading small {
+  display: block;
+}
+
+.income-history-heading span {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.income-history-heading small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.income-history-list {
+  display: grid;
+  gap: 8px;
+}
+
+.income-history-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.income-history-entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.income-history-entry strong,
+.income-history-entry small {
+  display: block;
+}
+
+.income-history-entry strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.income-history-entry small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 input,
 select {
   width: 100%;
