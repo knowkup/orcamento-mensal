@@ -106,6 +106,11 @@ export function renderMonthlyControl() {
     pendingEntries: pendingEntries.length,
     pendingExits: pendingExits.length
   };
+  // O fechamento congela o mês. As pendências históricas permanecem no
+  // registro, mas não podem reaparecer como previsão quando o usuário volta
+  // no calendário.
+  const visiblePendingEntries = isClosed ? [] : pendingEntries;
+  const visiblePendingExits = isClosed ? [] : pendingExits;
   const closeMonthLabel = isClosed
     ? `${formatMonthLong(month)} já está fechado e congelado.`
     : hasPending
@@ -144,19 +149,19 @@ export function renderMonthlyControl() {
       <div class="monthly-column-head">
         <div>
           <span>Entradas previstas</span>
-          <small>${pendingEntries.length} item${pendingEntries.length === 1 ? "" : "s"} para receber</small>
+          <small>${visiblePendingEntries.length} item${visiblePendingEntries.length === 1 ? "" : "s"} para receber</small>
         </div>
         <strong>${currency.format(display.expectedIncome)}</strong>
       </div>
-      ${monthlyItems(pendingEntries, month, "income", "pending", isClosed)}
+      ${monthlyItems(visiblePendingEntries, month, "income", "pending", isClosed)}
     </section>
     <section class="monthly-column expense-column">
       <div class="monthly-column-head">
         <span>Saídas previstas</span>
-        <small>${pendingExits.length} item${pendingExits.length === 1 ? "" : "s"} para pagar</small>
+        <small>${visiblePendingExits.length} item${visiblePendingExits.length === 1 ? "" : "s"} para pagar</small>
         <strong>-${currency.format(display.expectedExpense)}</strong>
       </div>
-      ${monthlyItems(pendingExits, month, "expense", "pending", isClosed)}
+      ${monthlyItems(visiblePendingExits, month, "expense", "pending", isClosed)}
     </section>
     <section class="monthly-column realized-column">
       <div class="monthly-column-head">
