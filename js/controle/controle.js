@@ -22,6 +22,11 @@ function isClosedMonth(month) {
   return (state.data.closedMonths || []).includes(month);
 }
 
+function systemStartMonth() {
+  const month = String(state.data.systemStartMonth || "");
+  return /^\d{4}-\d{2}$/.test(month) ? month : "";
+}
+
 function canChangeOccurrence(key) {
   const { month } = splitOccurrenceKey(key);
   if (!isClosedMonth(month)) return true;
@@ -47,12 +52,17 @@ export function navigateControlMonth(direction) {
   const [year, month] = current.split("-").map(Number);
   const d = new Date(year, month - 1 + direction, 1);
   const newMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  state.controlMonth = newMonth === resolveAutoMonth() ? null : newMonth;
+  const start = systemStartMonth();
+  const targetMonth = start && newMonth < start ? start : newMonth;
+  state.controlMonth = targetMonth === resolveAutoMonth() ? null : targetMonth;
   state.renderFn?.();
 }
 
 export function renderMonthlyControl() {
-  const month = state.controlMonth ?? resolveAutoMonth();
+  const requestedMonth = state.controlMonth ?? resolveAutoMonth();
+  const start = systemStartMonth();
+  const month = start && requestedMonth < start ? start : requestedMonth;
+  if (month !== requestedMonth) state.controlMonth = month;
   const isClosed = (state.data.closedMonths || []).includes(month);
   const rows = buildMonthlyRows(month);
   const entries = rows
@@ -123,6 +133,10 @@ export function renderMonthlyControl() {
     : "Sem pendencias para fechar";
 
   el.monthlyReference.textContent = "";
+  el.prevControlMonthButton.disabled = Boolean(start && month <= start);
+  el.prevControlMonthButton.title = start && month <= start
+    ? `O controle começa em ${formatMonthLong(start)}.`
+    : "Mês anterior";
   el.closeMonthButton.disabled = isClosed || hasPending;
   el.closeMonthButton.title = closeMonthLabel;
   el.closeMonthButton.setAttribute("aria-label", closeMonthLabel);
