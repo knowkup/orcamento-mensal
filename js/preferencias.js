@@ -165,7 +165,6 @@ export async function deleteIncomeChange(incomeId, month) {
     showToast("Não é possível excluir a entrada base. Use Editar/Reajustar para alterar o valor inicial.");
     return;
   }
-  saveIncomeHistorySnapshot(income);
   income.changes = income.changes.filter((c) => c.month !== month);
   if (state.renderFn) state.renderFn();
   if (state.saveStateFn) await state.saveStateFn("Entrada de renda excluída.");
@@ -438,6 +437,7 @@ function _updateIncomeLiquidoStrip() {
 export function openIncomeDialog(id = null) {
   if (state.hydrateFn) state.hydrateFn();
   state.incomeEditingId = id;
+  state.incomeEditingChangeMonth = null;
   el.incomeForm.reset();
   const income = id ? state.data.recurringIncomes.find((item) => item.id === id) : null;
   const current = income ? latestIncomeChange(income) : { month: nextMonths(1)[0], amount: 0 };
@@ -473,57 +473,39 @@ export function openIncomeDialog(id = null) {
   refreshIcons();
 }
 
-function incomeHistorySnapshot(income) {
-  return {
-    label: income.label || "",
-    origin: income.origin || "",
-    logoUrl: income.logoUrl || "",
-    owner: income.owner || "Felipe",
-    receiveDay: Number(income.receiveDay || 1),
-    changes: (income.changes || []).map((change) => ({ month: change.month, amount: Number(change.amount || 0) })),
-    isClt: Boolean(income.isClt),
-    clt: income.clt ? { consignado: Number(income.clt.consignado || 0), alimentacao: Number(income.clt.alimentacao ?? 1) } : null
-  };
-}
-
-function saveIncomeHistorySnapshot(income) {
-  const snapshot = incomeHistorySnapshot(income);
-  const history = Array.isArray(income.history) ? income.history : [];
-  if (JSON.stringify(history[0]?.snapshot) === JSON.stringify(snapshot)) return;
-  income.history = [{ id: crypto.randomUUID(), savedAt: new Date().toISOString(), snapshot }, ...history];
-}
-
-function historyDate(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Data não disponível" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(date);
-}
-
 function renderIncomeHistory(income) {
   if (!el.incomeHistory || !el.incomeHistoryList) return;
-  const history = income?.history || [];
-  el.incomeHistory.hidden = !income || !history.length;
-  el.incomeHistoryList.innerHTML = history.map((entry) => {
-    const current = latestIncomeChange(entry.snapshot || {});
-    return `<article class="income-history-entry"><div><strong>${escapeHtml(entry.snapshot?.label || "Renda")} · ${currency.format(current.amount || 0)}</strong><small>Versão anterior · ${escapeHtml(historyDate(entry.savedAt))}</small></div><button class="small-button" type="button" data-restore-income-history="${escapeHtml(entry.id)}">Restaurar</button></article>`;
+  const changes = [...normalizedIncomeChanges(income)].sort((a, b) => b.month.localeCompare(a.month));
+  el.incomeHistory.hidden = !income;
+  el.incomeHistoryList.innerHTML = changes.map((change, index) => {
+    const isBase = index === changes.length - 1;
+    return `<article class="income-history-entry"><div><strong>${escapeHtml(formatMonth(change.month))} · ${currency.format(change.amount || 0)}</strong><small>${isBase ? "Valor inicial" : "Reajuste de renda"}</small></div><div class="income-history-actions"><button class="small-button" type="button" data-edit-income-change="${escapeHtml(change.month)}">Editar</button>${isBase ? "" : `<button class="small-button danger-mini" type="button" data-delete-income-change="${escapeHtml(change.month)}">Excluir</button>`}</div></article>`;
   }).join("");
-  el.incomeHistoryList.querySelectorAll("[data-restore-income-history]").forEach((button) => {
-    button.addEventListener("click", () => restoreIncomeHistory(income.id, button.dataset.restoreIncomeHistory));
+  el.incomeHistoryList.querySelectorAll("[data-edit-income-change]").forEach((button) => {
+    button.addEventListener("click", () => editIncomeChange(income, button.dataset.editIncomeChange));
+  });
+  el.incomeHistoryList.querySelectorAll("[data-delete-income-change]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await deleteIncomeChange(income.id, button.dataset.deleteIncomeChange);
+      openIncomeDialog(income.id);
+    });
   });
 }
 
-export async function restoreIncomeHistory(incomeId, historyId) {
-  const income = state.data.recurringIncomes.find((item) => item.id === incomeId);
-  const entry = income?.history?.find((item) => item.id === historyId);
-  if (!income || !entry?.snapshot) return;
-  saveIncomeHistorySnapshot(income);
-  Object.assign(income, incomeHistorySnapshot(entry.snapshot));
-  if (state.hydrateFn) state.hydrateFn();
-  openIncomeDialog(incomeId);
-  if (state.saveStateFn) await state.saveStateFn("Versão anterior da renda restaurada.");
+function editIncomeChange(income, month) {
+  const change = normalizedIncomeChanges(income).find((item) => item.month === month);
+  if (!change) return;
+  state.incomeEditingChangeMonth = month;
+  const day = String(income.receiveDay || 5).padStart(2, "0");
+  el.incomeForm.elements.startDate.value = `${month}-${day}`;
+  el.incomeForm.elements.amount.value = formatCurrencyInput(change.amount);
+  _updateIncomeLiquidoStrip();
+  showToast(`Editando reajuste de ${formatMonth(month)}.`);
 }
 
 export function closeIncomeDialog() {
   state.incomeEditingId = null;
+  state.incomeEditingChangeMonth = null;
   el.incomeForm.reset();
   renderIncomeLogoPreview("");
   el.incomeDialog.close();
@@ -551,17 +533,20 @@ export async function saveRecurringIncome(event) {
     : null;
   let savedIncome;
   if (existing) {
+    const previousChangeMonth = state.incomeEditingChangeMonth;
+    const sourceChanges = previousChangeMonth && previousChangeMonth !== month
+      ? (existing.changes || []).filter((change) => change.month !== previousChangeMonth)
+      : (existing.changes || []);
     const nextIncome = {
       label,
       origin: String(form.get("origin")).trim(),
       logoUrl: String(form.get("logoUrl") || ""),
       owner: String(form.get("owner") || "Felipe"),
       receiveDay,
-      changes: upsertIncomeChange(existing.changes || [], month, amount),
+      changes: upsertIncomeChange(sourceChanges, month, amount),
       isClt,
       clt
     };
-    if (JSON.stringify(incomeHistorySnapshot(existing)) !== JSON.stringify(nextIncome)) saveIncomeHistorySnapshot(existing);
     Object.assign(existing, nextIncome);
     savedIncome = existing;
   } else {
@@ -573,7 +558,6 @@ export async function saveRecurringIncome(event) {
       owner: String(form.get("owner") || "Felipe"),
       receiveDay,
       changes: [{ month, amount }],
-      history: [],
       isClt,
       clt
     };
@@ -652,7 +636,6 @@ export async function saveIncomeException(event) {
   const priorChange = [...changes].reverse().find((c) => c.month < month);
   const revertAmount = existingChangeForMonth?.amount ?? priorChange?.amount ?? 0;
 
-  saveIncomeHistorySnapshot(income);
   income.changes = upsertIncomeChange(income.changes || [], month, amount);
 
   // Only add the revert if there is no explicit change already defined for nextMonth

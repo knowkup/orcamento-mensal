@@ -2364,6 +2364,12 @@ label {
   font-size: 12px;
 }
 
+.income-history-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .income-history-entry small {
   margin-top: 2px;
   color: var(--muted);

@@ -167,19 +167,6 @@ test("normalizeData preserves existing creditors", () => {
   assert.equal(result.creditors[0].name, "Nubank");
 });
 
-test("normalizeData preserves the recurring-income change history", () => {
-  const result = normalizeData({
-    schemaVersion: 3,
-    recurringIncomes: [{
-      id: "income-1",
-      label: "Uber",
-      history: [{ id: "version-1", savedAt: "2026-12-01T10:00:00.000Z", snapshot: { label: "Uber", changes: [{ month: "2026-12", amount: 1000 }] } }]
-    }]
-  });
-  assert.equal(result.recurringIncomes[0].history.length, 1);
-  assert.equal(result.recurringIncomes[0].history[0].snapshot.changes[0].amount, 1000);
-});
-
 test("normalizeData preserves isolated debt overview simulations", () => {
   const result = normalizeData({
     schemaVersion: 3,

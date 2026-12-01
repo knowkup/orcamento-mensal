@@ -211,7 +211,6 @@ export function normalizeData(data) {
         logoUrl: income.logoUrl || "",
         receiveDay: Number(income.receiveDay || 1),
         changes: normalizedIncomeChanges(income),
-        history: Array.isArray(income.history) ? income.history.filter((entry) => entry?.snapshot && entry?.savedAt) : [],
         isClt,
         clt: isClt ? { consignado: Number(income.clt?.consignado || 0), alimentacao: Number(income.clt?.alimentacao ?? 1) } : null
       };
