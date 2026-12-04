@@ -3738,6 +3738,7 @@ input:disabled {
 .mini-action { min-height: 34px; padding: 8px 10px; font-size: 12px; }
 .installment-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .installment-rescheduled { display: block; margin-top: 3px; color: var(--amber); font-size: 11px; font-weight: 650; }
+.installment-payment-detail { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.25; }
 .installment-row:last-child { border-bottom: 0; }
 .installment-row.header { color: var(--muted); font-size: 12px; font-weight: 650; background: rgba(13,32,56,0.02); }
 .installment-empty { padding: 18px; color: var(--muted); font-size: 13px; }

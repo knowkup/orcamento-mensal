@@ -4,6 +4,7 @@ import { debtBalance, debtTotal, debtPaid, paidOffDifference, paidOffDifferenceL
 import { moveItemByDirection, moveItemToTargetPosition } from '../domain/reorder.js';
 import { allowDebtDrop, beginDebtDrag, endDebtDrag, persistDebtOrder, takeDebtDropSource } from './debt-order.js';
 import { creditorFilterEntries, filterDebtsByCreditor } from '../domain/debt-filters.js';
+import { paymentBreakdown } from '../domain/debt-transactions.js';
 
 // --- Helpers de métrica ---
 
@@ -116,8 +117,9 @@ export function installmentRowsForDebt(debt) {
     '<button class="installment-tab ' + (currentTab === 'paid' ? 'is-active' : '') + '" type="button" data-installment-tab="paid">Pagas <span>' + (currentTab === 'paid' ? escapeHtml(countText) : paid.length) + '</span></button>' +
   '</div>';
 
+  const valueHeader = currentTab === 'paid' ? 'Pago' : 'Valor';
   html += '<div class="installment-list compact-installments">' +
-    '<div class="installment-row header"><div>Parcela</div><div>Vencimento</div><div>Valor</div><div>Status</div><div>Ação</div></div>';
+    '<div class="installment-row header"><div>Parcela</div><div>Vencimento</div><div>' + valueHeader + '</div><div>Status</div><div>Ação</div></div>';
 
   if (!visible.length) {
     html += '<div class="installment-empty">' + escapeHtml(emptyText) + '</div>';
@@ -128,6 +130,13 @@ export function installmentRowsForDebt(debt) {
       const originalDueDate = item.originalDueDate || item.dueDate;
       const wasRescheduled = Boolean(item.originalDueDate);
       const canReschedule = currentTab === 'pending' && item.status === 'Pendente';
+      const paidValue = Number(payment?.paidValue ?? item.expectedValue ?? 0);
+      const { discount, interest } = paymentBreakdown(item.expectedValue, paidValue);
+      const paymentDetail = currentTab === 'paid' && payment
+        ? '<small class="installment-payment-detail">Previsto: ' + brl(item.expectedValue) +
+          (discount ? ' · Desconto: ' + brl(discount) : interest ? ' · Acréscimo: ' + brl(interest) : '') +
+          '</small>'
+        : '';
       const actionHtml = currentTab === 'paid'
         ? (payment ? '<button class="ghost-btn mini-action" type="button" data-delete-type="payment" data-delete-id="' + escapeHtml(payment.id) + '">Excluir pagamento</button>' : '')
         : '<div class="installment-actions">' +
@@ -137,7 +146,7 @@ export function installmentRowsForDebt(debt) {
       html += '<div class="installment-row">' +
         '<div data-label="Parcela"><strong>' + (item.isDownPayment ? 'Entrada' : item.number + '/' + item.total) + '</strong></div>' +
         '<div data-label="Vencimento">' + formatDateBR(item.dueDate) + (wasRescheduled ? '<small class="installment-rescheduled">Venceu em ' + formatDateBR(originalDueDate) + '</small>' : '') + '</div>' +
-        '<div data-label="Valor">' + brl(item.expectedValue) + '</div>' +
+        '<div data-label="' + valueHeader + '"><strong>' + brl(currentTab === 'paid' && payment ? paidValue : item.expectedValue) + '</strong>' + paymentDetail + '</div>' +
         '<div data-label="Status"><span class="tag ' + statusClass + '">' + escapeHtml(item.status || 'Pendente') + '</span></div>' +
         '<div data-label="Ação">' + actionHtml + '</div>' +
       '</div>';
