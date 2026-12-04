@@ -28,6 +28,7 @@ export function renderInstallments() {
         paid: item.paidInstallments,
         amount: item.amount,
         purchaseDate: item.purchaseDate,
+        cardDueDay: card.dueDay,
         filter: state.installmentFilters[item.id] || "open",
         prefix: "installment",
         open: state.expandedInstallments[item.id] === true

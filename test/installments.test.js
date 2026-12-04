@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isInstallmentComplete, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from '../js/domain/installments.js';
+import { invoiceDueDateForMonth, isInstallmentComplete, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from '../js/domain/installments.js';
 
 test('identifies a completed installment plan', () => {
   assert.equal(isInstallmentComplete({ totalInstallments: 7, paidInstallments: 7 }), true);
@@ -32,4 +32,10 @@ test('sorts installment plans by creditor and then purchase date', () => {
     'Compra Grazzatini',
     'Compra antiga Itaú'
   ]);
+});
+
+test('calculates the invoice due date from the card due day', () => {
+  assert.equal(invoiceDueDateForMonth('2026-12', 10), '2026-12-10');
+  assert.equal(invoiceDueDateForMonth('2027-02', 31), '2027-02-28');
+  assert.equal(invoiceDueDateForMonth('', 10), '');
 });

@@ -22,3 +22,12 @@ export function sortInstallmentsByCreditorAndPurchaseDate(items = [], getCredito
     return String(a.item || '').localeCompare(String(b.item || ''), 'pt-BR', { sensitivity: 'base' });
   });
 }
+
+export function invoiceDueDateForMonth(month, dueDay) {
+  const [year, monthNumber] = String(month || '').split('-').map(Number);
+  if (!year || !monthNumber) return '';
+
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  const safeDay = Math.min(Math.max(1, Number(dueDay || 1)), lastDay);
+  return `${year}-${String(monthNumber).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+}

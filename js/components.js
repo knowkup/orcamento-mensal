@@ -1,6 +1,7 @@
 import { state, currency } from "./state.js";
 import { escapeHtml, icon, formatDate, formatMonth, compactCurrency, installmentDueDate } from "./utils.js";
 import { creditorLogoHtml, sourceLogoHtml, getCreditorName } from "./creditors.js";
+import { invoiceDueDateForMonth } from "./domain/installments.js";
 
 export function metric(label, value, tone, money = true) {
   return `
@@ -54,6 +55,11 @@ export function genericDebtCard(config) {
     amount: Number(config.amount || 0),
     dueDate: installmentDueDate(config.purchaseDate, index),
     status: index < Number(config.paid || 0) ? "Pago" : "Pendente"
+  })).map((item) => ({
+    ...item,
+    dueDate: config.cardDueDay
+      ? invoiceDueDateForMonth(item.dueDate.slice(0, 7), config.cardDueDay) || item.dueDate
+      : item.dueDate
   }));
   const paid = installments.filter((item) => item.status === "Pago");
   const pending = installments.filter((item) => item.status !== "Pago");
@@ -77,7 +83,7 @@ export function genericDebtCard(config) {
           <strong>${progress}%</strong>
         </div>
         <div class="summary-stat"><span>Parcela</span><strong>${currency.format(config.amount || 0)}</strong></div>
-        <div class="summary-stat"><span>Próxima parcela</span><strong>${nextDue ? formatDate(nextDue) : "-"}</strong></div>
+        <div class="summary-stat"><span>Próxima cobrança</span><strong>${nextDue ? formatDate(nextDue) : "-"}</strong></div>
         <div class="summary-stat compact-status"><span>Status</span><strong>${paid.length}/${installments.length}</strong></div>
         <div class="summary-stat"><span>Falta pagar</span><strong>${currency.format(balance)}</strong></div>
         <span class="summary-chevron">${icon("chevron-down")}</span>
@@ -86,6 +92,7 @@ export function genericDebtCard(config) {
         ${metaBox("Parcelas pagas", `${paid.length} de ${installments.length}`)}
         ${metaBox("Valor da parcela", currency.format(config.amount || 0))}
         ${metaBox("Falta pagar", currency.format(balance))}
+        ${metaBox("Data da compra", config.purchaseDate ? formatDate(config.purchaseDate) : "-")}
         <div class="debt-action row-actions">
           <button class="small-button" type="button" data-edit-installment="${config.id}">Editar</button>
           <button class="small-button danger-mini" type="button" data-delete-installment="${config.id}">Excluir</button>
