@@ -1,7 +1,7 @@
 import { state, currency } from "./state.js";
 import { escapeHtml, icon, formatDate, formatMonth, compactCurrency, installmentDueDate } from "./utils.js";
 import { creditorLogoHtml, sourceLogoHtml, getCreditorName } from "./creditors.js";
-import { installmentDueDateFromFirstCharge, invoiceDueDateForMonth } from "./domain/installments.js";
+import { installmentChargeMonth, invoiceDueDateForMonth } from "./domain/installments.js";
 
 export function metric(label, value, tone, money = true) {
   return `
@@ -49,19 +49,23 @@ export function emptyState(title, text = "") {
 }
 
 export function genericDebtCard(config) {
+  const firstChargeMonth = String(config.firstChargeMonth || config.firstDueDate || "").slice(0, 7);
   const installments = Array.from({ length: Number(config.total || 0) }, (_, index) => ({
     id: `${config.id}-${index + 1}`,
     number: index + 1,
     amount: Number(config.amount || 0),
-    dueDate: config.firstDueDate
-      ? installmentDueDateFromFirstCharge(config.firstDueDate, index)
-      : installmentDueDate(config.purchaseDate, index),
+    dueDate: (() => {
+      const firstChargeDueDate = firstChargeMonth && config.cardDueDay
+        ? invoiceDueDateForMonth(installmentChargeMonth(firstChargeMonth, index), config.cardDueDay)
+        : "";
+      if (firstChargeDueDate) return firstChargeDueDate;
+
+      const referenceDueDate = installmentDueDate(config.purchaseDate, index);
+      return config.cardDueDay
+        ? invoiceDueDateForMonth(referenceDueDate.slice(0, 7), config.cardDueDay) || referenceDueDate
+        : referenceDueDate;
+    })(),
     status: index < Number(config.paid || 0) ? "Pago" : "Pendente"
-  })).map((item) => ({
-    ...item,
-    dueDate: !config.firstDueDate && config.cardDueDay
-      ? invoiceDueDateForMonth(item.dueDate.slice(0, 7), config.cardDueDay) || item.dueDate
-      : item.dueDate
   }));
   const paid = installments.filter((item) => item.status === "Pago");
   const pending = installments.filter((item) => item.status !== "Pago");
@@ -95,7 +99,7 @@ export function genericDebtCard(config) {
         ${metaBox("Valor da parcela", currency.format(config.amount || 0))}
         ${metaBox("Falta pagar", currency.format(balance))}
         ${metaBox("Data da compra", config.purchaseDate ? formatDate(config.purchaseDate) : "-")}
-        ${metaBox("Primeira cobrança", config.firstDueDate ? formatDate(config.firstDueDate) : "-")}
+        ${metaBox("Primeira cobrança", firstChargeMonth ? formatMonth(firstChargeMonth) : "-")}
         <div class="debt-action row-actions">
           <button class="small-button" type="button" data-edit-installment="${config.id}">Editar</button>
           <button class="small-button danger-mini" type="button" data-delete-installment="${config.id}">Excluir</button>

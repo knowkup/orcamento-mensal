@@ -28,6 +28,7 @@ export function renderInstallments() {
         paid: item.paidInstallments,
         amount: item.amount,
         purchaseDate: item.purchaseDate,
+        firstChargeMonth: item.firstChargeMonth,
         firstDueDate: item.firstDueDate,
         cardDueDay: card.dueDay,
         filter: state.installmentFilters[item.id] || "open",
@@ -131,7 +132,8 @@ export async function addInstallment(event) {
     totalInstallments: Number(form.get("total")),
     paidInstallments: Number(form.get("paid") || 0),
     purchaseDate: String(form.get("date") || ""),
-    firstDueDate: String(form.get("firstDueDate") || ""),
+    firstChargeMonth: String(form.get("firstChargeMonth") || ""),
+    firstDueDate: "",
     owner: card.owner || "Felipe",
     paymentMethod: "Cartão de crédito",
     active: true
@@ -166,7 +168,7 @@ export function openInstallmentDialog(id = null) {
   el.installmentForm.elements.total.value = item?.totalInstallments || "";
   el.installmentForm.elements.paid.value = item?.paidInstallments || 0;
   el.installmentForm.elements.date.value = item?.purchaseDate || "";
-  el.installmentForm.elements.firstDueDate.value = item?.firstDueDate || "";
+  el.installmentForm.elements.firstChargeMonth.value = item?.firstChargeMonth || String(item?.firstDueDate || "").slice(0, 7);
   el.installmentDialog.showModal();
 }
 

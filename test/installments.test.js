@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installmentDueDateFromFirstCharge, invoiceDueDateForMonth, isInstallmentComplete, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from '../js/domain/installments.js';
+import { installmentChargeMonth, invoiceDueDateForMonth, isInstallmentComplete, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from '../js/domain/installments.js';
 
 test('identifies a completed installment plan', () => {
   assert.equal(isInstallmentComplete({ totalInstallments: 7, paidInstallments: 7 }), true);
@@ -40,9 +40,9 @@ test('calculates the invoice due date from the card due day', () => {
   assert.equal(invoiceDueDateForMonth('', 10), '');
 });
 
-test('uses the first charge date as the installment schedule anchor', () => {
-  assert.equal(installmentDueDateFromFirstCharge('2026-12-08'), '2026-12-08');
-  assert.equal(installmentDueDateFromFirstCharge('2026-12-08', 1), '2027-01-08');
-  assert.equal(installmentDueDateFromFirstCharge('2026-01-31', 1), '2026-02-28');
-  assert.equal(installmentDueDateFromFirstCharge('', 1), '');
+test('uses the first charge month as the installment schedule anchor', () => {
+  assert.equal(installmentChargeMonth('2026-12'), '2026-12');
+  assert.equal(installmentChargeMonth('2026-12', 1), '2027-01');
+  assert.equal(installmentChargeMonth('2026-01', 1), '2026-02');
+  assert.equal(installmentChargeMonth('', 1), '');
 });
