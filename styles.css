@@ -2436,6 +2436,54 @@ input:disabled {
   flex: 1;
 }
 
+.charge-month-control {
+  position: relative;
+  display: block;
+}
+
+.charge-month-control > input:first-child {
+  padding-right: 42px;
+}
+
+.charge-month-picker-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.charge-month-picker-button:hover,
+.charge-month-picker-button:focus-visible {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.charge-month-picker-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.charge-month-native-picker {
+  position: absolute;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .check-row {
   display: flex;
   align-items: center;

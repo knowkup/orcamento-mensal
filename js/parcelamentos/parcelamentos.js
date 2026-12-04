@@ -177,7 +177,39 @@ export function openInstallmentDialog(id = null) {
     || String(item?.firstDueDate || "").slice(0, 7)
     || inferFirstChargeMonthFromPurchaseDate(item?.purchaseDate);
   el.installmentForm.elements.firstChargeMonth.value = formatChargeMonth(firstChargeMonth);
+  bindFirstChargeMonthControls(firstChargeMonth);
   el.installmentDialog.showModal();
+}
+
+function bindFirstChargeMonthControls(firstChargeMonth = "") {
+  const field = el.installmentForm.elements.firstChargeMonth;
+  const picker = el.installmentForm.querySelector("[data-first-charge-month-native-picker]");
+  const button = el.installmentForm.querySelector("[data-first-charge-month-picker]");
+  if (!field || !picker || !button) return;
+
+  picker.value = firstChargeMonth || "";
+  if (field.dataset.monthMaskBound === "true") return;
+  field.dataset.monthMaskBound = "true";
+
+  field.addEventListener("input", () => {
+    const raw = field.value;
+    const digits = raw.replace(/\D/g, "").slice(0, 6);
+    const separator = raw.includes("/") && digits.length === 2 ? "/" : "";
+    field.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : `${digits}${separator}`;
+  });
+  picker.addEventListener("change", () => {
+    field.value = formatChargeMonth(picker.value);
+  });
+  button.addEventListener("click", () => {
+    const selectedMonth = parseChargeMonth(field.value);
+    picker.value = selectedMonth || "";
+    if (typeof picker.showPicker === "function") {
+      picker.showPicker();
+    } else {
+      picker.focus();
+      picker.click();
+    }
+  });
 }
 
 export function closeInstallmentDialog() {
