@@ -2,7 +2,7 @@ import { state, el, currency } from "../state.js";
 import { escapeHtml, icon, formatCurrencyInput, parseCurrencyInput, showToast, refreshIcons } from "../utils.js";
 import { getInstallmentCard, getCreditorName, creditorLogoHtml, getCreditCard } from "../creditors.js";
 import { emptyState, genericDebtCard } from "../components.js";
-import { isInstallmentComplete, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from "../domain/installments.js";
+import { formatChargeMonth, inferFirstChargeMonthFromPurchaseDate, isInstallmentComplete, parseChargeMonth, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from "../domain/installments.js";
 
 export function renderInstallments() {
   const removedCompleted = removeCompletedInstallmentsFromState();
@@ -118,6 +118,11 @@ export function renderInstallmentChips() {
 export async function addInstallment(event) {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
+  const firstChargeMonth = parseChargeMonth(form.get("firstChargeMonth"));
+  if (firstChargeMonth === null) {
+    showToast("Informe o mês da primeira cobrança como MM/AAAA.");
+    return;
+  }
   const card = getCreditCard(String(form.get("cardId")));
   if (!card) {
     showToast("Cadastre e selecione um cartão/crediário.");
@@ -132,7 +137,7 @@ export async function addInstallment(event) {
     totalInstallments: Number(form.get("total")),
     paidInstallments: Number(form.get("paid") || 0),
     purchaseDate: String(form.get("date") || ""),
-    firstChargeMonth: String(form.get("firstChargeMonth") || ""),
+    firstChargeMonth: firstChargeMonth || inferFirstChargeMonthFromPurchaseDate(String(form.get("date") || "")),
     firstDueDate: "",
     owner: card.owner || "Felipe",
     paymentMethod: "Cartão de crédito",
@@ -168,7 +173,10 @@ export function openInstallmentDialog(id = null) {
   el.installmentForm.elements.total.value = item?.totalInstallments || "";
   el.installmentForm.elements.paid.value = item?.paidInstallments || 0;
   el.installmentForm.elements.date.value = item?.purchaseDate || "";
-  el.installmentForm.elements.firstChargeMonth.value = item?.firstChargeMonth || String(item?.firstDueDate || "").slice(0, 7);
+  const firstChargeMonth = item?.firstChargeMonth
+    || String(item?.firstDueDate || "").slice(0, 7)
+    || inferFirstChargeMonthFromPurchaseDate(item?.purchaseDate);
+  el.installmentForm.elements.firstChargeMonth.value = formatChargeMonth(firstChargeMonth);
   el.installmentDialog.showModal();
 }
 

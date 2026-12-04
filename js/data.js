@@ -1,3 +1,5 @@
+import { inferFirstChargeMonthFromPurchaseDate } from "./domain/installments.js";
+
 function _nextMonths(count) {
   const now = new Date();
   return Array.from({ length: count }, (_, index) => {
@@ -238,7 +240,10 @@ export function normalizeData(data) {
       const creditorId = item.creditorId || creditorByName.get(item.origin) || item.origin;
       const owner = item.owner || "Felipe";
       const paymentMethod = item.paymentMethod || "Cartão de crédito";
-      return { ...item, item: item.item || item.name || item.description || "Parcelamento", creditorId, owner, paymentMethod, cardId: item.cardId || cardByLegacyKey.get(`${creditorId}|${owner}|${paymentMethod}`) || "" };
+      const firstChargeMonth = item.firstChargeMonth
+        || String(item.firstDueDate || "").slice(0, 7)
+        || inferFirstChargeMonthFromPurchaseDate(item.purchaseDate);
+      return { ...item, item: item.item || item.name || item.description || "Parcelamento", creditorId, owner, paymentMethod, cardId: item.cardId || cardByLegacyKey.get(`${creditorId}|${owner}|${paymentMethod}`) || "", firstChargeMonth };
     }),
     cardGeneralPurchases: data.cardGeneralPurchases || {},
     fixedCosts: (data.fixedCosts || []).map((item) => {

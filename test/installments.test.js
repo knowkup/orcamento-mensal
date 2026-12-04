@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installmentChargeMonth, invoiceDueDateForMonth, isInstallmentComplete, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from '../js/domain/installments.js';
+import { formatChargeMonth, inferFirstChargeMonthFromPurchaseDate, installmentChargeMonth, invoiceDueDateForMonth, isInstallmentComplete, parseChargeMonth, removeCompletedInstallments, sortInstallmentsByCreditorAndPurchaseDate } from '../js/domain/installments.js';
 
 test('identifies a completed installment plan', () => {
   assert.equal(isInstallmentComplete({ totalInstallments: 7, paidInstallments: 7 }), true);
@@ -45,4 +45,12 @@ test('uses the first charge month as the installment schedule anchor', () => {
   assert.equal(installmentChargeMonth('2026-12', 1), '2027-01');
   assert.equal(installmentChargeMonth('2026-01', 1), '2026-02');
   assert.equal(installmentChargeMonth('', 1), '');
+});
+
+test('keeps the historic first-charge inference and accepts MM/YYYY input', () => {
+  assert.equal(inferFirstChargeMonthFromPurchaseDate('2026-04-29'), '2026-05');
+  assert.equal(inferFirstChargeMonthFromPurchaseDate('2026-10-31'), '2026-12');
+  assert.equal(formatChargeMonth('2026-12'), '12/2026');
+  assert.equal(parseChargeMonth('12/2026'), '2026-12');
+  assert.equal(parseChargeMonth('13/2026'), null);
 });

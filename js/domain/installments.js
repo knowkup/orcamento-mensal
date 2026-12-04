@@ -41,3 +41,26 @@ export function installmentChargeMonth(firstChargeMonth, monthOffset = 0) {
   const targetMonth = target.getMonth() + 1;
   return `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
 }
+
+export function inferFirstChargeMonthFromPurchaseDate(purchaseDate) {
+  const [year, month, day] = String(purchaseDate || '').slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return '';
+
+  // Mantem a mesma regra historica: a primeira parcela parte do mês seguinte
+  // à compra, inclusive o ajuste automático de datas como o dia 31.
+  const firstCharge = new Date(year, month, day);
+  return `${firstCharge.getFullYear()}-${String(firstCharge.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function formatChargeMonth(month) {
+  const [year, monthNumber] = String(month || '').slice(0, 7).split('-').map(Number);
+  if (!year || !monthNumber || monthNumber > 12) return '';
+  return `${String(monthNumber).padStart(2, '0')}/${year}`;
+}
+
+export function parseChargeMonth(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const match = text.match(/^(0[1-9]|1[0-2])\/(\d{4})$/);
+  return match ? `${match[2]}-${match[1]}` : null;
+}
