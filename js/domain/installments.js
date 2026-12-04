@@ -31,3 +31,15 @@ export function invoiceDueDateForMonth(month, dueDay) {
   const safeDay = Math.min(Math.max(1, Number(dueDay || 1)), lastDay);
   return `${year}-${String(monthNumber).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
 }
+
+export function installmentDueDateFromFirstCharge(firstDueDate, monthOffset = 0) {
+  const [year, month, day] = String(firstDueDate || '').slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return '';
+
+  const target = new Date(year, month - 1 + Number(monthOffset || 0), 1);
+  const targetYear = target.getFullYear();
+  const targetMonth = target.getMonth() + 1;
+  const lastDay = new Date(targetYear, targetMonth, 0).getDate();
+  const safeDay = Math.min(day, lastDay);
+  return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+}

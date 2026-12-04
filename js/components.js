@@ -1,7 +1,7 @@
 import { state, currency } from "./state.js";
 import { escapeHtml, icon, formatDate, formatMonth, compactCurrency, installmentDueDate } from "./utils.js";
 import { creditorLogoHtml, sourceLogoHtml, getCreditorName } from "./creditors.js";
-import { invoiceDueDateForMonth } from "./domain/installments.js";
+import { installmentDueDateFromFirstCharge, invoiceDueDateForMonth } from "./domain/installments.js";
 
 export function metric(label, value, tone, money = true) {
   return `
@@ -53,11 +53,13 @@ export function genericDebtCard(config) {
     id: `${config.id}-${index + 1}`,
     number: index + 1,
     amount: Number(config.amount || 0),
-    dueDate: installmentDueDate(config.purchaseDate, index),
+    dueDate: config.firstDueDate
+      ? installmentDueDateFromFirstCharge(config.firstDueDate, index)
+      : installmentDueDate(config.purchaseDate, index),
     status: index < Number(config.paid || 0) ? "Pago" : "Pendente"
   })).map((item) => ({
     ...item,
-    dueDate: config.cardDueDay
+    dueDate: !config.firstDueDate && config.cardDueDay
       ? invoiceDueDateForMonth(item.dueDate.slice(0, 7), config.cardDueDay) || item.dueDate
       : item.dueDate
   }));
@@ -93,6 +95,7 @@ export function genericDebtCard(config) {
         ${metaBox("Valor da parcela", currency.format(config.amount || 0))}
         ${metaBox("Falta pagar", currency.format(balance))}
         ${metaBox("Data da compra", config.purchaseDate ? formatDate(config.purchaseDate) : "-")}
+        ${metaBox("Primeira cobrança", config.firstDueDate ? formatDate(config.firstDueDate) : "-")}
         <div class="debt-action row-actions">
           <button class="small-button" type="button" data-edit-installment="${config.id}">Editar</button>
           <button class="small-button danger-mini" type="button" data-delete-installment="${config.id}">Excluir</button>
