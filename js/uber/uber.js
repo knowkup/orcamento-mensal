@@ -1,6 +1,7 @@
 import { state, el, currency } from "../state.js";
 import { bindMoneyInputs, escapeHtml, formatCurrencyInput, parseCurrencyInput, refreshIcons, showToast } from "../utils.js";
 import { applyCashMovement } from "../controle/controle.js";
+import { costKey, operationGoals } from "../domain/uber-goals.js";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -188,6 +189,21 @@ export function bindUberEvents(showView) {
 
 function selectType(type) {
   const form = document.querySelector("#uberEntryForm"); if (!form) return;
+  if (type === "expense") {
+    const select = form.elements.description;
+    const previous = select.value;
+    select.querySelectorAll("[data-custom-cost]").forEach((option) => option.remove());
+    const keys = new Set(Array.from(select.options, (option) => costKey(option.value)));
+    for (const goal of config().goals) {
+      const key = costKey(goal.name);
+      if (!key || key === "combustivel" || keys.has(key)) continue;
+      const option = new Option(goal.name, goal.name);
+      option.dataset.customCost = "true";
+      select.add(option);
+      keys.add(key);
+    }
+    if (Array.from(select.options).some((option) => option.value === previous)) select.value = previous;
+  }
   form.elements.type.value = type;
   document.querySelectorAll(".uber-type").forEach((item) => item.classList.toggle("active", item.dataset.uberType === type));
   form.querySelector(".uber-value-field").hidden = type === "km";
@@ -216,8 +232,8 @@ function pace(key = activeMonthKey()) {
   for (let day = start; day <= last; day++) { const date = new Date(year, month - 1, day), dateIso = dateKey(year, month, day); if (workDay(date) && !byDay.has(dateIso)) isSpecialDay(date) ? specialRemaining++ : normalRemaining++; }
   return { normal, special, normalDays, specialDays, normalRemaining, specialRemaining, projected: stats(key).gains + (normalRemaining * normal) + (specialRemaining * special), average, remaining: normalRemaining + specialRemaining };
 }
-// A renda recorrente é a fonte única da meta total da operação. Assim, o
-// Controle Mensal e a tela Uber não podem projetar valores diferentes.
+// A renda recorrente define a estabilidade original. O ajuste por gastos
+// excedentes vale apenas para as metas da operação no mês ativo.
 function recurringUberTarget(key = activeMonthKey()) {
   const income = linkedUberIncome();
   if (!income) return null;
@@ -295,7 +311,8 @@ export function renderUber(view) {
 
 function renderStart(data, forecast, goals) {
   setEntryDateDefault();
-  const expectedCosts = Math.max(goals.survival, data.costs), outcome = forecast.projected - expectedCosts;
+  const updated = operationGoals(goals, config().goals, data.list, energyLabel());
+  const expectedCosts = updated.survival, outcome = forecast.projected - expectedCosts;
   document.querySelector("#uberHeroProjected").textContent = money(forecast.projected);
   document.querySelector("#uberHeroProjectionCopy").textContent = `${forecast.remaining} dia(s) de trabalho sem ganho`;
   document.querySelector("#uberHeroRealized").textContent = money(data.gains);
@@ -308,37 +325,42 @@ function renderStart(data, forecast, goals) {
   document.querySelector("#uberHeroSpecialAverage").textContent = forecast.specialDays ? money(forecast.special) : "—";
   const list = data.list.slice().sort((a, b) => b.date.localeCompare(a.date)); document.querySelector("#uberRecentEntries").innerHTML = entryCards(recentExpanded ? list : list.slice(0, 5));
   const button = document.querySelector('[data-uber-action="toggle-recent"]'); if (button) button.textContent = recentExpanded ? "Mostrar menos" : "Ver todos";
-  document.querySelector("#uberGoalCards").innerHTML = goalStages(data, forecast, goals);
-  document.querySelector("#uberComposition").innerHTML = composition(data);
-  document.querySelector("#uberWeeks").innerHTML = weeklyReadout(data.list, goals.comfort);
+  document.querySelector("#uberGoalCards").innerHTML = goalStages(data, forecast, goals, updated);
+  document.querySelector("#uberComposition").innerHTML = composition(updated);
+  document.querySelector("#uberWeeks").innerHTML = weeklyReadout(data.list, updated.comfort);
 }
-function goalStages(data, forecast, goals) {
+function goalStages(data, forecast, goals, updated) {
   const stages = [
-    { label: "Sobrevivência", value: goals.survival, tone: "survival", icon: "circle-check" },
-    { label: "Estabilidade", value: goals.stable, tone: "stability", icon: "target" },
-    { label: "Conforto", value: goals.comfort, tone: "comfort", icon: "flag" }
+    { label: "Sobrevivência", original: goals.survival, value: updated.survival, tone: "survival", icon: "circle-check" },
+    { label: "Estabilidade", original: goals.stable, value: updated.stable, tone: "stability", icon: "target" },
+    { label: "Conforto", original: goals.comfort, value: updated.comfort, tone: "comfort", icon: "flag" }
   ];
   return stages.map((stage) => {
-    const executed = data.gains, missing = Math.max(stage.value - executed, 0), percent = stage.value ? Math.min((executed / stage.value) * 100, 100) : 0;
+    const executed = Math.round(data.gains * 100) / 100;
+    const missing = Math.max(Math.round((stage.value - executed) * 100) / 100, 0);
+    const percent = stage.value ? Math.min((executed / stage.value) * 100, 100) : 0;
     const normalWeight = forecast.normalDays ? Math.max(forecast.normal, 1) : 1;
     const specialWeight = forecast.specialDays ? Math.max(forecast.special, 1) : normalWeight * 1.5;
     const weightedDays = forecast.normalRemaining * normalWeight + forecast.specialRemaining * specialWeight;
     const normalNeeded = weightedDays ? missing * normalWeight / weightedDays : 0;
     const specialNeeded = weightedDays ? missing * specialWeight / weightedDays : 0;
     const daily = forecast.remaining ? `<div class="uber-goal-daily"><span class="uber-goal-icon"><i data-lucide="${stage.icon}"></i></span><div><span>Seg–sex</span><span>Dia especial</span><small>${forecast.normalRemaining} dia(s) seg–sex · ${forecast.specialRemaining} dia(s) especial(is) restantes</small></div><div><strong>${money(normalNeeded)}<small>/dia</small></strong><strong>${money(specialNeeded)}<small>/dia</small></strong></div></div>` : `<div class="uber-goal-daily"><span class="uber-goal-icon"><i data-lucide="${stage.icon}"></i></span><small>Sem dias planejados restantes.</small></div>`;
-    return `<article class="uber-goal-card ${stage.tone}"><div class="uber-goal-card-head"><span>${stage.label}</span></div><strong class="uber-goal-percent">${percent.toFixed(0)}%</strong><div class="uber-progress"><i style="width:${percent}%"></i></div><dl><div><dt>Meta</dt><dd>${money(stage.value)}</dd></div><div><dt>Meta atualizada</dt><dd>${money(stage.value)}</dd></div><div><dt>Executado</dt><dd>${money(executed)} · ${percent.toFixed(0)}%</dd></div><div><dt>Faltam</dt><dd>${missing ? money(missing) : "Meta atingida"}</dd></div></dl>${daily}</article>`;
+    return `<article class="uber-goal-card ${stage.tone}"><div class="uber-goal-card-head"><span>${stage.label}</span></div><strong class="uber-goal-percent">${percent.toFixed(0)}%</strong><div class="uber-progress"><i style="width:${percent}%"></i></div><dl><div><dt>Meta</dt><dd>${money(stage.original)}</dd></div><div><dt>Meta atualizada</dt><dd>${money(stage.value)}</dd></div><div><dt>Executado</dt><dd>${money(executed)} · ${percent.toFixed(0)}%</dd></div><div><dt>Faltam</dt><dd>${missing ? money(missing) : "Meta atingida"}</dd></div></dl>${daily}</article>`;
   }).join("");
 }
 
-function composition(data) {
-  const goalItems = config().goals;
-  if (!goalItems.length) return '<p class="empty-state">Cadastre os custos essenciais em Regras da Operação para formar as metas.</p>';
-  return goalItems.map((goal) => {
-    const name = String(goal.name || "").toLocaleLowerCase("pt-BR");
-    const actual = name.includes("gas") || name.includes("combust") || name.includes("recarga") ? data.fuelCost : data.list.filter((item) => item.type === "expense" && String(item.description || "").toLocaleLowerCase("pt-BR") === name).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    const planned = Number(goal.amount || 0), balance = Math.max(planned - actual, 0);
-    return `<article class="uber-cost-composition"><strong>${escapeHtml(goal.name)}</strong><div><span>Definido</span><b class="defined">${money(planned)}</b></div><div><span>Saldo</span><b>${money(balance)}</b></div></article>`;
-  }).join("");
+function composition({ rows, excess }) {
+  if (!rows.length) return '<p class="empty-state">Cadastre os custos essenciais em Regras da Operação para formar as metas.</p>';
+  const notice = excess > 0
+    ? `<p class="uber-cost-adjustment">Custos acima do previsto aumentaram cada meta do mês em <strong>${money(excess)}</strong>.</p>`
+    : "";
+  return notice + rows.map(({ name, planned, actual, balance }) => `
+    <article class="uber-cost-composition${balance < 0 ? " over-budget" : ""}">
+      <strong>${escapeHtml(name)}${planned === 0 ? "<small>Sem previsão</small>" : ""}</strong>
+      <div><span>Definido</span><b>${money(planned)}</b></div>
+      <div><span>Realizado</span><b>${money(actual)}</b></div>
+      <div><span>Saldo</span><b>${money(balance)}</b></div>
+    </article>`).join("");
 }
 
 function weeklyReadout(list, target) {

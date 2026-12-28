@@ -261,7 +261,6 @@ button:disabled {
 .uber-cost-composition, .uber-composition-total { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
 .uber-cost-composition strong, .uber-cost-composition small, .uber-cost-composition span, .uber-composition-total span, .uber-composition-total strong { display: block; }
 .uber-cost-composition small, .uber-composition-total span { margin-top: 3px; color: var(--muted); font-size: 11px; }
-.uber-cost-composition > div:last-child { width: min(54%, 250px); }
 .uber-cost-composition span { font-size: 12px; font-weight: 750; text-align: right; }
 .uber-cost-composition .uber-progress { margin: 7px 0 0; }
 .uber-composition-total { border-color: rgba(63,185,133,.3); background: var(--green-soft); }
@@ -373,7 +372,6 @@ button:disabled {
   .uber-projection-details article { padding: 12px; }
   .uber-rhythm-summary { display: grid; }
   .uber-cost-composition { align-items: flex-start; flex-direction: column; }
-  .uber-cost-composition > div:last-child { width: 100%; }
   .uber-history-summary, .uber-history-progress { grid-template-columns: 1fr; }
   .uber-history-detail { padding: 14px; }
   .uber-history-detail header { display: grid; }
@@ -4854,12 +4852,14 @@ input:disabled {
 .uber-composition-box { padding: 12px; border: 1px solid #bfe7cd; border-radius: 14px; background: linear-gradient(145deg, #fbfffc, #f5fbf6); }
 .uber-composition-box > p { margin: 0 0 10px; color: #28734b; font-size: 12px; font-weight: 850; letter-spacing: .04em; text-transform: uppercase; }
 .uber-composition { display: grid; grid-template-columns: 1fr; gap: 8px; }
-.uber-cost-composition { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 24px; min-height: 56px; padding: 11px 13px; border: 0; border-radius: 12px; background: rgba(255,255,255,.82); }
-.uber-cost-composition > strong { color: var(--ink); font-size: 13px; }
+.uber-cost-composition { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(112px, 16%)); align-items: center; gap: 16px; min-height: 56px; padding: 11px 13px; border: 0; border-radius: 12px; background: rgba(255,255,255,.82); font-variant-numeric: tabular-nums; }
+.uber-cost-composition > strong { color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
 .uber-cost-composition > div { display: grid; justify-items: end; gap: 3px; min-width: 74px; }
 .uber-cost-composition span { color: #6e777c; font-size: 9px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
 .uber-cost-composition b { color: var(--ink); font-size: 13px; }
-.uber-cost-composition .defined { color: #c2372f; }
+.uber-cost-composition.over-budget { background: #fff6f4; box-shadow: inset 3px 0 #c2372f; }
+.uber-cost-composition.over-budget > div:last-child b { color: #b12822; }
+.uber-cost-adjustment { margin: 0 0 4px; color: var(--ink); font-size: 13px; line-height: 1.4; }
 .uber-weeks { display: grid; grid-template-columns: 1fr; gap: 13px; }
 .uber-week { display: grid; grid-template-columns: 94px minmax(0, 1fr) 94px; gap: 12px; align-items: center; }
 .uber-week span { color: var(--ink); font-size: 12px; font-weight: 700; }
@@ -4932,9 +4932,10 @@ input:disabled {
   .uber-goals-refined { grid-template-columns: 1fr; }
   .uber-goal-card { min-height: 0; }
   .uber-goal-daily { grid-template-columns: 34px minmax(0, 1fr) auto; }
-  .uber-cost-composition { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; }
+  .uber-cost-composition { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; padding: 10px 8px; }
   .uber-cost-composition > strong { grid-column: 1 / -1; }
   .uber-cost-composition > div { min-width: 0; }
+  .uber-cost-composition b { font-size: clamp(11px, 3vw, 13px); text-align: right; overflow-wrap: anywhere; }
   .uber-week { grid-template-columns: 75px minmax(0, 1fr) 62px; gap: 8px; }
   .uber-week span { font-size: 11px; }
   .uber-week strong { font-size: 12px; }
