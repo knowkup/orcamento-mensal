@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { state as mainState } from '../state.js';
 import { $, brl, escapeHtml, emptyCard, getCreditorName, creditorLogoHtml, compactTagsForDebt, formatDateBR, routeProgressHtml } from './utils.js';
-import { debtBalance, nextInstallment, debtProgress, payoffTodayHtml, payoffTodayValue, routeInstallmentStatusLabel } from './calc.js';
+import { monthlyCommitmentFor, debtBalance, nextInstallment, debtProgress, payoffTodayHtml, payoffTodayValue, routeInstallmentStatusLabel } from './calc.js';
 import { debtMetric, sortedTrailDebts, orderedTrailDebts } from './debts.js';
 import { isDebtInstallmentOpen } from '../domain/debts.js';
 import { moveItemToTargetPosition, moveItemByDirection } from '../domain/reorder.js';
@@ -31,7 +31,7 @@ export function renderTrail() {
   const totalBalance = route.reduce((sum, debt) => sum + debtBalance(debt), 0);
   const monthlyCommitment = route
     .filter(debt => debt.status === 'Ativa' && debtBalance(debt) > 0)
-    .reduce((sum, debt) => sum + Number(debt.installmentValue || 0), 0);
+    .reduce((sum, debt) => sum + Number(monthlyCommitmentFor(debt) || 0), 0);
   const next = route.find(debt => debtBalance(debt) > 0) || null;
 
   renderTrailCreditorFilters(creditorFilters, route);
@@ -63,7 +63,7 @@ export function renderTrail() {
         '<div><div class="eyebrow">Próximo alvo</div><h2>' + escapeHtml(getCreditorName(next.creditorId) + ' · ' + next.name) + '</h2><div class="debt-meta">' + compactTagsForDebt(next, true) + '</div></div>' +
       '</div>' +
       routeProgressHtml(nextProgress) +
-      '<div class="next-target-stat"><span>Parcela</span><strong>' + brl(next.installmentValue) + '</strong></div>' +
+      '<div class="next-target-stat"><span>Parcela</span><strong>' + brl(monthlyCommitmentFor(next)) + '</strong></div>' +
       '<div class="next-target-stat"><span>Próxima Parcela</span><strong>' + escapeHtml(nextInstallment(next) ? formatDateBR(nextInstallment(next).dueDate) : 'Sem parcela') + '</strong></div>' +
       '<div class="next-target-stat"><span>Status</span><strong>' + routeInstallmentStatusLabel(next) + '</strong></div>' +
       '<div class="next-target-stat"><span>Saldo</span><strong>' + brl(debtBalance(next)) + '</strong></div>' +
@@ -100,7 +100,7 @@ export function renderTrail() {
   }
 
   if (consignadoRoute.length) {
-    const consignadoTotal = consignadoRoute.reduce((sum, d) => sum + Number(d.installmentValue || 0), 0);
+    const consignadoTotal = consignadoRoute.reduce((sum, d) => sum + Number(monthlyCommitmentFor(d) || 0), 0);
     roadHtml += '<div class="consignado-section">' +
       '<div class="consignado-section-head">' +
         '<div>' +
@@ -218,7 +218,7 @@ function payoffMonthTotals(route, car, month) {
   const debtTotal = route
     .filter(debt => debt.status === 'Ativa')
     .reduce((total, debt) => total + (state.installmentsByDebt.get(debt.id) || [])
-      .filter(installment => String(installment.dueDate || '').startsWith(month))
+      .filter(installment => (!installment.parts || isDebtInstallmentOpen(installment)) && String(installment.dueDate || '').startsWith(month))
       .reduce((sum, installment) => sum + Number(installment.expectedValue || 0), 0), 0);
   const carTotal = carCommitmentForMonth(car, month);
   return { debtTotal, carTotal, total: debtTotal + carTotal };
@@ -385,7 +385,7 @@ function payoffEventTooltip(route, car, month, event, includePaid = false, commi
       .filter(debt => debt.status === 'Ativa')
       .map(debt => {
         const installments = (state.installmentsByDebt.get(debt.id) || [])
-          .filter(installment => String(installment.dueDate || '').startsWith(month))
+          .filter(installment => (!installment.parts || isDebtInstallmentOpen(installment)) && String(installment.dueDate || '').startsWith(month))
           .filter(predicate);
         const value = installments.reduce((sum, installment) => sum + Number(installment.expectedValue || 0), 0);
         return installments.length ? { debt, value, ending: endingDebtIds.has(debt.id) } : null;

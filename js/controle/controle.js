@@ -4,6 +4,7 @@ import { creditorLogoHtml, sourceLogoHtml, getInstallmentCard, getCreditorName }
 import { metric, isManualPlannedRow, emptyState } from "../components.js";
 import { buildProjectionRows, uniqueGroups, groupKey } from "../planejamento/planejamento.js";
 import { markDebtInstallmentPaid } from "../dividas/budget-integration.js";
+import { monthlyContracts } from "../dividas/contracts.js";
 import { firstDueDate, rowDueDate, compareRowsByDueDate, rowOutstanding, rowIncomeOutstanding } from "../domain/row-utils.js";
 import { cardGeneralPurchaseAmount, cardGeneralPurchaseStorageKey } from "../domain/card-general-purchases.js";
 import { fixedCostAdditionAmount, fixedCostAdditionStorageKey } from "../domain/fixed-cost-additions.js";
@@ -265,7 +266,8 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
     const incomeOutstanding = kind === "income" ? receivedOutstandingAmount(key, value) : 0;
     const hasIncomeReceipt = kind === "income" && hasReceivedAmount(key);
     const incomeClosedWithoutReceiving = kind === "income" && isIncomeClosedWithoutReceiving(state.data, key);
-    const expenseOutstanding = kind === "expense" ? paidOutstandingAmount(key, value) : 0;
+    const group = row.contractMonths?.[month];
+    const expenseOutstanding = group ? group.outstanding : kind === "expense" ? paidOutstandingAmount(key, value) : 0;
     const expenseRemaining = kind === "expense" ? rowOutstanding(row, month, value) : 0;
     const hasExpensePayment = kind === "expense" && hasPaidAmount(key);
     const done = kind === "income" ? incomeOutstanding <= 0 : expenseOutstanding <= 0;
@@ -288,7 +290,9 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
       ? (scope === "realized" && incomeClosedWithoutReceiving ? "Reabrir entrada" : scope === "realized" && hasIncomeReceipt ? "Estornar todos os recebimentos" : partialIncome ? "Receber restante" : "Receber")
       : (scope === "realized" && hasExpensePayment ? "Estornar todos os pagamentos" : done ? "Excluir pagamento" : partialExpense ? "Pagar restante" : "Pagar");
     const actionIcon = kind === "income" && scope === "realized" && incomeClosedWithoutReceiving ? "undo-2" : "trash-2";
-    const actionButton = locked ? "" : scope === "realized"
+    const actionButton = group
+      ? (locked || scope === "realized" ? "" : `<button class="small-button pay" type="button" data-contract-pay="${escapeHtml(row.fromDebtId)}" data-month="${month}">${group.settledDue.length ? "Pagar restantes" : "Pagar todos"}</button>`)
+      : locked ? "" : scope === "realized"
       ? `<button class="small-button danger-mini icon-only" type="button" title="${buttonLabel}" ${attr}>${icon(actionIcon)}</button>`
       : `<button class="small-button ${buttonClass}" type="button" ${attr}>${buttonLabel}</button>`;
     const marker = (() => {
@@ -301,11 +305,13 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
       }
       return sourceLogoHtml(row.logoUrl, row.origin || row.label);
     })();
-    const breakdown = kind === "expense" && scope !== "realized" ? monthlyBreakdown(row, month, locked) : "";
-    const realizedBreakdown = scope === "realized" ? monthlyRealizedBreakdown(row, month, kind, locked) : "";
-    const dueDate = rowDueDate(row, month);
-    const dateLabel = kind === "income" ? "Recebimento" : "Vencimento";
-    const accountCount = monthlyAccountCount(row, month);
+    const breakdown = group ? monthlyContracts(row, month, scope, locked)
+      : kind === "expense" && scope !== "realized" ? monthlyBreakdown(row, month, locked) : "";
+    const realizedBreakdown = !group && scope === "realized" ? monthlyRealizedBreakdown(row, month, kind, locked) : "";
+    const dueDate = group && scope === "realized" ? group.paid.map(p => p.paymentDate).sort().at(-1) : rowDueDate(row, month);
+    const dateLabel = kind === "income" ? "Recebimento" : group && scope === "realized" ? "Último pagamento" : "Vencimento";
+    const accountCount = group ? new Set((scope === "realized" ? group.paid : [...group.pending, ...group.settledDue])
+      .map(part => part.contractId)).size : monthlyAccountCount(row, month);
     const hasBreakdown = Boolean(breakdown || realizedBreakdown);
     const isManual = isManualPlannedRow(row);
     const manualKind = row.manualType === "planned-income" ? "income" : "expense";
@@ -321,6 +327,7 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
       </details>` : "";
     const statusLabel = kind === "income"
       ? (incomeClosedWithoutReceiving ? "Encerrado" : done ? "Recebido" : partialIncome ? "Parcial" : "Pendente")
+      : group ? (scope === "realized" ? "Pago" : group.settledDue.length ? "Parcial" : "Pendente")
       : rowOutstanding(row, month, value) <= 0 ? "Pago" : rowHasAnyPayment(row, month) ? "Parcial" : "Pendente";
     const statusTone = statusLabel === "Pendente" ? "pending" : statusLabel === "Parcial" || statusLabel === "Encerrado" ? "partial" : "done";
     const chevron = hasBreakdown || (scope !== "realized" && isManual)
@@ -333,6 +340,7 @@ export function monthlyItems(items, month, kind, scope = "pending", locked = fal
           <div>
             <strong>${escapeHtml(row.label)}</strong>
             <span>${escapeHtml(row.origin || "-")}</span>
+            ${scope !== "realized" && group?.settledDue.length ? `<span>Pago ${currency.format(group.paidForDue)} · Falta ${currency.format(group.outstanding)}</span>` : ""}
           </div>
         </div>
         <div class="monthly-field"><span>${dateLabel}</span><strong>${dueDate ? formatDate(dueDate) : "-"}</strong></div>
@@ -465,6 +473,7 @@ export function compareMonthlyEntries(a, b, month, kind) {
 }
 
 export function rowHasAnyPayment(row, month) {
+  if (row.contractMonths?.[month]) return row.contractMonths[month].paid.length > 0;
   if (hasPaidAmount(`${row.id}:${month}`)) return true;
   const sources = row.sourceRows?.[month] || [];
   if (sources.length) return sources.some((source) => (
@@ -479,6 +488,7 @@ export function rowReceivedAmount(row, month, fallback) {
 }
 
 export function rowPaidAmount(row, month, fallback) {
+  if (row.contractMonths?.[month]) return row.contractMonths[month].realized;
   const key = `${row.id}:${month}`;
   if (hasPaidAmount(key)) return paidAmount(key, fallback);
   const sources = row.sourceRows?.[month] || [];

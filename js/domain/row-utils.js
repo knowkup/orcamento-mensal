@@ -23,6 +23,7 @@ export function compareRowsByDueDate(a, b, month) {
 }
 
 export function rowOutstanding(row, month, value) {
+  if (row.contractMonths?.[month]) return row.contractMonths[month].outstanding;
   const key = `${row.id}:${month}`;
   // Um pagamento feito na linha consolidada (por exemplo, na fatura do cartão)
   // precisa prevalecer sobre a soma das contas internas dessa mesma linha.

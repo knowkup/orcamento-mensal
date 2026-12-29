@@ -35,10 +35,19 @@ export function buildDebtPayoffForecast({ debts = [], installmentsByDebt = new M
   const withoutForecast = [];
   let initialCommitment = 0;
 
-  debts
-    .filter(debt => debt?.status === 'Ativa')
-    .forEach(debt => {
-      const openInstallments = openDebtInstallments(installmentsByDebt.get(debt.id) || []);
+  // Cada contrato libera sua própria parcela quando terminar.
+  const commitments = debts.flatMap(debt => {
+    const items = installmentsByDebt.get(debt.id) || [];
+    if (!debt.contracts?.length) return [{ debt, items }];
+    return debt.contracts.map(contract => ({
+      debt: { ...debt, name: debt.name + ' · ' + contract.name, installmentValue: contract.amount },
+      items: items.filter(i => i.parts?.some(p => p.contractId === contract.id && p.open))
+    })).filter(group => group.items.length);
+  });
+  commitments
+    .filter(({ debt }) => debt?.status === 'Ativa')
+    .forEach(({ debt, items }) => {
+      const openInstallments = openDebtInstallments(items);
       const datedInstallments = openInstallments
         .filter(installment => String(installment.dueDate || '').length >= 7)
         .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));

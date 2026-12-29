@@ -25,6 +25,10 @@ export function openDebtForm(mode = 'new', id = null, defaultStatus = 'Ativa') {
   closePaymentForm();
   closePayoffModal();
   state.editingDebtId = mode === 'edit' ? id : null;
+  const grouped = state.debts.find(d => d.id === state.editingDebtId)?.contracts?.length;
+  for (const field of ['debtFirstDue', 'debtInstallmentsQty', 'debtInstallmentValue', 'debtStatus']) {
+    $(field).disabled = Boolean(grouped);
+  }
   $('debtFormTitle').textContent = state.editingDebtId ? 'Editar dívida' : 'Nova dívida';
   if (state.editingDebtId) {
     const debt = state.debts.find(d => d.id === state.editingDebtId);
@@ -104,8 +108,13 @@ export async function saveDebt() {
   };
 
   if (state.editingDebtId) {
+    const existing = state.debts.find(d => d.id === state.editingDebtId);
+    if (existing?.contracts?.length) {
+      for (const field of ['firstDue', 'installmentsQty', 'installmentValue', 'status']) delete payload[field];
+    }
     await updateDoc(debtDoc(state.editingDebtId), payload);
-    await reconcileInstallmentsForDebt(state.editingDebtId, installmentsQty, installmentValue, firstDue);
+    if (existing?.contracts?.length) await state.loadAllFn();
+    else await reconcileInstallmentsForDebt(state.editingDebtId, installmentsQty, installmentValue, firstDue);
     closeDebtForm();
     showToast('Dívida atualizada com sucesso.');
   } else {

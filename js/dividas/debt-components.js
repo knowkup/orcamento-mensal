@@ -38,7 +38,7 @@ export function renderDebtRouteItem(debt, options = {}) {
     '<div class="route-rank' + (options.rankClass ? ' ' + options.rankClass : '') + '">' + options.rank + '</div>' +
     '<div class="route-title">' + creditorLogoHtml(debt.creditorId) + '<div><button class="debt-name clickable debt-name-button" type="button" data-toggle-debt="' + escapeHtml(debt.id) + '">' + escapeHtml(getCreditorName(debt.creditorId) + ' · ' + debt.name) + '</button><div class="debt-meta">' + compactTagsForDebt(debt, options.current) + '</div></div></div>' +
     routeProgressHtml(progressValue) +
-    '<div class="route-stat"><span>Parcela</span><strong>' + brl(debt.installmentValue) + '</strong></div>' +
+    '<div class="route-stat"><span>Parcela</span><strong>' + brl(debt.contracts?.length ? next?.expectedValue : debt.installmentValue) + '</strong></div>' +
     '<div class="route-stat"><span>Próxima Parcela</span><strong>' + escapeHtml(nextLabel) + '</strong></div>' +
     '<div class="route-stat"><span>Status</span><strong>' + routeInstallmentStatusLabel(debt) + '</strong></div>' +
     '<div class="route-stat"><span>Saldo</span><strong>' + brl(balance) + '</strong></div>' +

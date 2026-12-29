@@ -1,3 +1,5 @@
+import { contractSchedule } from '../domain/debt-contracts.js';
+
 export const state = {
   debts: [],
   creditors: [],
@@ -47,4 +49,9 @@ export function rebuildIndexes() {
   state.installmentsByDebt = groupBy(state.installments, 'debtId');
   state.paymentsByDebt = groupBy(state.payments, 'debtId');
   state.paymentByInstallment = new Map(state.payments.map(item => [item.installmentId, item]));
+  for (const debt of state.debts) {
+    if (!debt.contracts?.length) continue;
+    state.installmentsByDebt.set(debt.id, contractSchedule(debt,
+      state.installmentsByDebt.get(debt.id) || [], state.paymentsByDebt.get(debt.id) || []));
+  }
 }

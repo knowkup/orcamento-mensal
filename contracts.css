@@ -1,0 +1,49 @@
+.ct-dialog { width: min(560px, calc(100% - 24px)); max-height: 92dvh; overflow-y: auto; }
+.ct-dialog .panel-heading { margin: 0; }
+.ct-dialog h2, .ct-dialog .eyebrow, .contract-list strong { overflow-wrap: anywhere; }
+.ct-dialog .ct-fields, .contract-list, .ct-body { display: grid; gap: 10px; min-width: 0; }
+.ct-inputs, .ct-line, .ct-card > summary, .ct-options label, .ct-preview {
+  display: grid; align-items: center; gap: 10px; min-width: 0;
+}
+.ct-inputs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
+.ct-inputs label, .ct-inputs input { min-width: 0; width: 100%; }
+.ct-inputs .icon-button { width: 34px; height: 40px; }
+.ct-info, .ct-error { padding: 12px; border-radius: 12px; font-size: 14px; line-height: 1.5; }
+.ct-info { background: var(--green-soft); }
+.ct-info strong { display: block; }
+.ct-info small, .ct-line small, .contract-list > small { display: block; color: var(--muted); font-size: 12px; }
+.ct-error { color: #a42920; background: #fff2f0; }
+.ct-preview { grid-template-columns: minmax(0, 1fr) auto auto; font-size: 12px; text-align: right; margin: 10px 0; gap: 6px 10px; font-variant-numeric: tabular-nums; }
+.ct-preview > :nth-child(3n+1) { text-align: left; overflow-wrap: anywhere; }
+.ct-scroll { overflow: auto; max-height: min(35dvh, 320px); overscroll-behavior: contain; }
+.ct-options { border: 1px solid var(--line); border-radius: 12px; }
+.ct-options label { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 10px; cursor: pointer; font-size: 13px; }
+.ct-options label:has(:checked) { background: var(--green-soft); }
+.ct-options label span { overflow-wrap: anywhere; }
+.ct-options label b { display: block; color: var(--ink); }
+.ct-options input[type=checkbox] { width: 17px; height: 17px; padding: 0; margin: 0; accent-color: var(--green); }
+.ct-bar { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.contract-list { margin: 16px 0; font-variant-numeric: tabular-nums; }
+.ct-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0; }
+.ct-card summary { font-size: 13px; font-weight: 700; padding: 12px; cursor: pointer; }
+.ct-card > summary { grid-template-columns: minmax(0, 2fr) repeat(3,minmax(0,1fr)) 16px; }
+.ct-card > summary::after { content: '⌄'; color: var(--muted); font-size: 18px; justify-self: end; }
+.ct-card[open] > summary::after { transform: rotate(180deg); }
+.ct-card:last-child > summary { grid-template-columns: 1fr auto; color: var(--muted); }
+.ct-dialog form[inert] { opacity: .7; }
+.ct-card > summary span { font-size: 11px; color: var(--muted); }
+.ct-card > summary b { display: block; font-size: 13px; margin-top: 3px; color: var(--ink); }
+.ct-body { border-top: 1px solid var(--line); padding: 12px; }
+.ct-body summary { padding: 6px 0; }
+.ct-line { grid-template-columns: minmax(0,1fr) auto auto; font-size: 13px; padding: 9px 4px; border-top: 1px solid var(--line); }
+@media(max-width: 680px) {
+  .ct-dialog .stack-form { padding: 14px; }
+  .ct-card > summary { grid-template-columns: 1fr .6fr 1fr; }
+  .ct-card > summary strong { grid-column: 1 / 3; }
+  .ct-card > summary::after { grid-area: 1 / 3; }
+  .ct-line { font-size: 12px; gap: 5px; }
+  .ct-preview { font-size: 11px; }
+  .ct-options label { font-size: 12px; }
+  .ct-inputs { gap: 6px; }
+  .ct-inputs input { padding: 6px; font-size: 13px; }
+}

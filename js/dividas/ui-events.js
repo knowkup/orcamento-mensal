@@ -69,6 +69,7 @@ import {
   syncDebtBudgetAvailability
 } from './debt-form.js';
 import { runDebtOperation } from './operation.js';
+import { handleContractAction } from './contracts.js';
 
 export function bindDebtDataEvents() {
   const root = document.getElementById('divrenegociacaoView');
@@ -147,6 +148,7 @@ export function bindDebtDataEvents() {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
+    if (handleContractAction(button)) return;
 
     if (button.dataset.toggleDebt) {
       toggleDebt(button.dataset.toggleDebt);

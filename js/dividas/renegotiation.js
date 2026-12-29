@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { $, brl, parseMoney, escapeHtml, emptyCard, formatDateBR, getCreditorName, creditorLogoHtml, compactTagsForDebt, sortedAllCreditors, showToast, addMonths } from './utils.js';
-import { debtBalance, openInstallmentsForDebt, nextInstallment } from './calc.js';
+import { monthlyCommitmentFor, debtBalance, openInstallmentsForDebt, nextInstallment } from './calc.js';
 import { eligibleRenegotiationDebts, selectedRenegotiationDebts, nextPayoffOrder, debtMetric } from './debts.js';
 import { debtsColl, debtDoc, installmentsColl, installmentDoc, renegotiationsColl, doc, addDoc, writeBatch, serverTimestamp } from './firebase.js';
 import { closeInstallmentModal, closePaymentForm, closePayoffModal } from './payment.js';
@@ -39,7 +39,7 @@ export function renderRenegotiation() {
       '<input type="checkbox" ' + checked + ' data-renegotiation-debt-id="' + escapeHtml(debt.id) + '" />' +
       '<div class="debt-head">' + creditorLogoHtml(debt.creditorId) + '<div><div class="debt-name">' + escapeHtml(getCreditorName(debt.creditorId) + ' · ' + debt.name) + '</div><div class="debt-meta">' + compactTagsForDebt(debt) + '<span>' + escapeHtml(debt.status) + '</span></div></div></div>' +
       '<div><div class="metric-label">Saldo</div><strong>' + brl(debtBalance(debt)) + '</strong></div>' +
-      '<div><div class="metric-label">Parcela</div><strong>' + brl(debt.installmentValue) + '</strong></div>' +
+      '<div><div class="metric-label">Parcela</div><strong>' + brl(monthlyCommitmentFor(debt)) + '</strong></div>' +
       '<div><div class="metric-label">Próxima</div><strong>' + escapeHtml(next ? formatDateBR(next.dueDate) : 'Sem Parcela') + '</strong></div>' +
     '</label>';
   }).join('');

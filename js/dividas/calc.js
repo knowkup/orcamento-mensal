@@ -1,3 +1,4 @@
+import { total, cents } from '../domain/debt-contracts.js';
 import { state } from './state.js';
 import { brl, byDueDate, escapeHtml } from './utils.js';
 import { debtDoc, writeBatch, serverTimestamp } from './firebase.js';
@@ -11,11 +12,17 @@ import {
 
 export function debtInstallments(debtId) { return state.installmentsByDebt.get(debtId) || []; }
 export function debtPayments(debtId) { return state.paymentsByDebt.get(debtId) || []; }
-export function debtTotal(debt) { return debtInstallments(debt.id).reduce((sum, item) => sum + Number(item.expectedValue || 0), 0); }
-export function debtPaid(debt) { return debtPayments(debt.id).reduce((sum, item) => sum + Number(item.paidValue || 0), 0); }
-export function debtDiscount(debt) { return debtPayments(debt.id).reduce((sum, item) => sum + Number(item.discount || 0), 0); }
-export function debtInterest(debt) { return debtPayments(debt.id).reduce((sum, item) => sum + Number(item.interest || 0), 0); }
-export function paidOffDifference(debt) { return debtTotal(debt) - debtPaid(debt); }
+export function debtTotal(debt) { return debtInstallments(debt.id).reduce((sum, item) => sum + cents(item.faceValue ?? item.expectedValue), 0) / 100; }
+export function debtPaid(debt) { return total(debtPayments(debt.id), 'paidValue'); }
+export function debtDiscount(debt) { return total(debtPayments(debt.id), 'discount'); }
+export function debtInterest(debt) { return total(debtPayments(debt.id), 'interest'); }
+export function paidOffDifference(debt) { return (cents(debtTotal(debt)) - cents(debtPaid(debt))) / 100; }
+export function monthlyCommitmentFor(debt) {
+  if (!debt.contracts?.length) return Number(debt.installmentValue || 0);
+  const open = openInstallmentsForDebt(debt);
+  return debt.contracts.reduce((sum, contract) => sum + (open.some(item =>
+    item.parts?.some(part => part.contractId === contract.id && part.open)) ? contract.amount : 0), 0);
+}
 
 export function paidOffDifferenceLabel(value) {
   if (value > 0) return 'Desconto ' + brl(value);
@@ -53,7 +60,7 @@ export function openInstallmentsForDebt(debt) {
 }
 
 export function debtBalance(debt) {
-  return debtBalanceFromInstallments(debtInstallments(debt.id));
+  return cents(debtBalanceFromInstallments(debtInstallments(debt.id))) / 100;
 }
 
 export function payoffTodayValue(debt) { return Number(debt.payoffToday || 0); }

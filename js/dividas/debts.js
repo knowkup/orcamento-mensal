@@ -1,10 +1,11 @@
 import { state } from './state.js';
 import { $, brl, escapeHtml, emptyCard, tag, formatDateBR, getCreditorName, creditorLogoHtml, compactTagsForDebt, paymentForInstallment, dueHint, byDueDate, routeProgressHtml } from './utils.js';
-import { debtBalance, debtTotal, debtPaid, paidOffDifference, paidOffDifferenceLabel, paidOffDifferenceClass, paidOffClosedDateKey, isOpenInstallment, openInstallmentsForDebt, debtProgress, nextInstallment, installmentProgress, payoffTodayHtml, payoffTodayValue, routeInstallmentStatusLabel } from './calc.js';
+import { monthlyCommitmentFor, debtBalance, debtTotal, debtPaid, paidOffDifference, paidOffDifferenceLabel, paidOffDifferenceClass, paidOffClosedDateKey, isOpenInstallment, openInstallmentsForDebt, debtProgress, nextInstallment, installmentProgress, payoffTodayHtml, payoffTodayValue, routeInstallmentStatusLabel } from './calc.js';
 import { moveItemByDirection, moveItemToTargetPosition } from '../domain/reorder.js';
 import { allowDebtDrop, beginDebtDrag, endDebtDrag, persistDebtOrder, takeDebtDropSource } from './debt-order.js';
 import { creditorFilterEntries, filterDebtsByCreditor } from '../domain/debt-filters.js';
 import { paymentBreakdown } from '../domain/debt-transactions.js';
+import { contractDetails } from './contracts.js';
 
 // --- Helpers de métrica ---
 
@@ -27,7 +28,7 @@ export function priorityScore(debt) {
   const days = next ? Math.round((new Date(next.dueDate + 'T00:00:00') - new Date()) / 86400000) : 999;
   const overdueScore = days < 0 ? 280 : 0;
   const dueScore = Math.max(0, 180 - Math.max(days, 0) * 6);
-  const monthlyImpact = Number(debt.installmentValue || 0);
+  const monthlyImpact = Number(monthlyCommitmentFor(debt) || 0);
   const balance = debtBalance(debt);
   const criticalityScore = debt.criticality === 'Máxima' ? 180 : debt.criticality === 'Alta' ? 110 : 45;
   return overdueScore + dueScore + monthlyImpact / 35 + balance / 2500 + criticalityScore;
@@ -100,6 +101,14 @@ export function orderedWaitingDebts() {
 
 export function installmentRowsForDebt(debt) {
   const allItems = state.installmentsByDebt.get(debt.id) || [];
+  if (debt.contracts?.length) {
+    const entry = allItems.find(item => item.isDownPayment);
+    return contractDetails(debt, allItems) + (entry ? '<h4>Entrada do acordo</h4>' + installmentList([entry]) : '');
+  }
+  return installmentList(allItems);
+}
+
+function installmentList(allItems) {
   if (!allItems.length) return '<div class="debt-meta" style="margin-top:14px;">Nenhuma parcela gerada para esta dívida.</div>';
 
   const pending = allItems.filter(isOpenInstallment).sort(byDueDate);
@@ -183,6 +192,13 @@ export function debtActionMenu(debt) {
     ]
   };
   const actions = actionsByStatus[debt.status] || actionsByStatus.Ativa;
+  if (['Ativa', 'Em espera'].includes(debt.status)) {
+    if (debt.contracts?.length) {
+      actions.splice(1, 1, ['Quitar contratos', 'payContracts'], ['Editar contratos', 'splitContracts']);
+    } else {
+      actions.unshift(['Desmembrar dívida', 'splitContracts']);
+    }
+  }
   const buttons = actions.map(action => {
     const [label, type, valueOrTone, maybeTone] = action;
     const tone = valueOrTone === 'danger' || maybeTone === 'danger' ? ' danger-btn' : '';
@@ -224,7 +240,7 @@ export function debtRouteGridRow(debt, index, mode) {
     '<div class="route-rank">' + (index + 1) + '</div>' +
     '<div class="route-title">' + creditorLogoHtml(debt.creditorId) + '<div><button class="debt-name clickable debt-name-button" type="button" data-toggle-debt="' + escapeHtml(debt.id) + '">' + escapeHtml(getCreditorName(debt.creditorId) + ' · ' + debt.name) + '</button><div class="debt-meta">' + compactTagsForDebt(debt) + '</div></div></div>' +
     routeProgressHtml(progressValue) +
-    '<div class="route-stat"><span>Parcela</span><strong>' + brl(debt.installmentValue) + '</strong></div>' +
+    '<div class="route-stat"><span>Parcela</span><strong>' + brl(debt.contracts?.length ? next?.expectedValue : debt.installmentValue) + '</strong></div>' +
     (mode === 'waiting' ? '' : '<div class="route-stat"><span>Próxima Parcela</span><strong>' + escapeHtml(nextLabel) + '</strong></div>') +
     '<div class="route-stat"><span>Status</span><strong>' + routeInstallmentStatusLabel(debt) + '</strong></div>' +
     '<div class="route-stat"><span>Saldo</span><strong>' + brl(balance) + '</strong></div>' +
@@ -246,7 +262,8 @@ export function paidOffDebtRow(debt, index) {
     '<div class="route-stat"><span>Valor Pago</span><strong>' + brl(paidValue) + '</strong></div>' +
     '<div class="route-stat paid-difference ' + paidOffDifferenceClass(difference) + '"><span>Diferença</span><strong>' + escapeHtml(paidOffDifferenceLabel(difference)) + '</strong></div>' +
     '<div class="route-stat"><span>Encerrada em</span><strong>' + escapeHtml(closedDate ? formatDateBR(closedDate) : '-') + '</strong></div>' +
-    '<div class="route-actions paid-off-actions"><button class="ghost-btn danger-btn" type="button" data-delete-type="debt" data-delete-id="' + escapeHtml(debt.id) + '">Excluir</button></div>' +
+    '<div class="route-actions paid-off-actions">' + (debt.contracts?.length ? '<button type="button" class="ghost-btn" data-toggle-debt="' + escapeHtml(debt.id) + '">Contratos</button>' : '') + '<button class="ghost-btn danger-btn" type="button" data-delete-type="debt" data-delete-id="' + escapeHtml(debt.id) + '">Excluir</button></div>' +
+    (debt.contracts?.length && state.expandedDebtId === debt.id ? '<div class="debt-detail">' + installmentRowsForDebt(debt) + '</div>' : '') +
   '</div>';
 }
 
@@ -259,7 +276,7 @@ function renderWaitingDebtMetrics(waitingDebts) {
   const payoffToday = waitingDebts.reduce((sum, debt) => sum + (payoffTodayValue(debt) || debtBalance(debt)), 0);
   const monthlyCommitment = waitingDebts
     .filter(debt => debtBalance(debt) > 0)
-    .reduce((sum, debt) => sum + Number(debt.installmentValue || 0), 0);
+    .reduce((sum, debt) => sum + Number(monthlyCommitmentFor(debt) || 0), 0);
   container.innerHTML =
     debtMetric('Saldo restante', brl(totalBalance), '◌', 'blue') +
     debtMetric('Quitação hoje', brl(payoffToday), '✓', 'green') +

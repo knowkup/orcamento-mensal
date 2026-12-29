@@ -614,13 +614,19 @@ export function appendDynamicProjectionRows(rows, months, keepPaidValues) {
       if (!debtRowMap.has(row.id)) {
         debtRowMap.set(row.id, { id: row.id, kind: "expense", owner: row.owner || "Felipe", creditorId: row.creditorId, label: row.label, origin: row.origin, sourceLabel: "", values: {}, dueDates: {} });
       }
+      if (row.group) {
+        const mapped = debtRowMap.get(row.id);
+        mapped.fromDebtId = row.fromDebtId;
+        mapped.contractMonths ||= {};
+        mapped.contractMonths[month] = row.group;
+      }
       const key = `${row.id}:${month}`;
       debtRowMap.get(row.id).values[month] = !keepPaidValues && isOccurrencePaid(key) ? 0 : value;
       debtRowMap.get(row.id).dueDates[month] = row.dueDates?.[month] || "";
     });
   });
   debtRowMap.forEach((row) => {
-    if (Object.values(row.values).some(Boolean)) rows.push(row);
+    if (Object.values(row.values).some(Boolean) || (keepPaidValues && row.contractMonths)) rows.push(row);
   });
 }
 

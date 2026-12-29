@@ -1,7 +1,7 @@
 import { state } from './state.js';
 import { state as mainState } from '../state.js';
 import { $, brl, emptyCard, escapeHtml, creditorLogoHtml, getCreditorName, showToast } from './utils.js';
-import { debtBalance, debtPaid, payoffTodayValue, remainingInstallmentsCount } from './calc.js';
+import { monthlyCommitmentFor, debtBalance, debtPaid, payoffTodayValue, remainingInstallmentsCount } from './calc.js';
 import { creditorFilterEntries } from '../domain/debt-filters.js';
 import { isDebtInstallmentOpen } from '../domain/debts.js';
 
@@ -191,7 +191,7 @@ export function overviewTerms(debt) {
   const override = overviewOverrides()[debt.id] || {};
   const actualBalance = debtBalance(debt);
   const actualInstallments = remainingInstallmentsCount(debt);
-  const actualInstallmentValue = Number(debt.installmentValue || 0) || (actualInstallments ? actualBalance / actualInstallments : 0);
+  const actualInstallmentValue = Number(monthlyCommitmentFor(debt) || 0) || (actualInstallments ? actualBalance / actualInstallments : 0);
   const simulatedInstallments = numberOrNull(override.remainingInstallments);
   const simulatedInstallmentValue = numberOrNull(override.installmentValue);
   const downPayment = Math.max(0, numberOrNull(override.downPayment) || 0);

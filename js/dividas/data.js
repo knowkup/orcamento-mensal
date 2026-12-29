@@ -20,6 +20,10 @@ export function openDeleteModal(type, id) {
   if (type === 'debt') {
     const debt = state.debts.find(d => d.id === id);
     if (!debt) return;
+    if (debt.contracts?.length && state.payments.some(p => p.debtId === debt.id && p.contractId)) {
+      state.deleteContext = null;
+      return showToast('O acordo possui pagamentos individuais. Estorne-os antes de excluir a dívida.', 'error');
+    }
     $('deleteModalTitle').textContent = 'Excluir dívida';
     $('deleteModalText').textContent = 'Deseja excluir definitivamente ' + getCreditorName(debt.creditorId) + ' · ' + debt.name + '?';
     $('deleteModalWarning').textContent = 'Essa ação removerá também parcelas e pagamentos vinculados a esta dívida.';
